@@ -11,22 +11,12 @@ from .view import _Config
 
 class CenitExplorer(App[None]):
     CSS = """
-    Screen {
-        background: #111827;
-    }
-
-    Header, Footer {
-        background: #273449;
-    }
-
     .heading {
-        color: #d8b4fe;
         text-style: bold;
         padding: 1 2;
     }
 
     .section-title {
-        color: #93c5fd;
         text-style: bold;
         padding: 1 2 0 2;
     }
@@ -34,18 +24,7 @@ class CenitExplorer(App[None]):
     .grid {
         height: auto;
         max-height: 18;
-        border: round #4b5563;
-        background: #1b2130;
         margin: 0 2 1 2;
-    }
-
-    .grid:focus {
-        border: round #93c5fd;
-    }
-
-    .footnotes {
-        color: #fda4af;
-        padding: 1 2 2 2;
     }
     """
 
@@ -57,7 +36,6 @@ class CenitExplorer(App[None]):
         self._sections = tuple(
             section for section in config._sections(value) if section.columns
         )
-        self._footnotes = config._footnote_items(value) if config.notes else ()
         self.title = config.title or "CENIT data"
 
     def compose(self) -> ComposeResult:
@@ -78,11 +56,7 @@ class CenitExplorer(App[None]):
                 table.border_title = section.title
                 table.border_subtitle = f"{len(section.rows)} row(s)"
                 yield table
-            if self._footnotes:
-                lines = [self._config._label("footnotes")]
-                lines.extend(f"{marker} {definition}" for marker, definition in self._footnotes)
-                yield Static("\n".join(lines), classes="footnotes")
-            if not self._sections and not self._footnotes:
+            if not self._sections:
                 yield Static("No data to display", classes="heading")
         yield Footer()
 

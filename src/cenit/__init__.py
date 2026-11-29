@@ -178,16 +178,16 @@ def all_records() -> tuple[Participant, ...]:
     return _data.RECORDS
 
 
-def footnotes(lang: str = "en") -> Mapping[str, str]:
+def footnotes(language: str = "en") -> Mapping[str, str]:
     """Return footnote markers and their meanings in English or Spanish.
 
     >>> import cenit
     >>> cenit.footnotes("es")["(*)"]
     'Vinculación antes de mayo de 2025'
     """
-    key = LANGUAGE_ALIASES.get(str(lang).strip().lower())
+    key = LANGUAGE_ALIASES.get(str(language).strip().lower())
     if key is None:
-        raise ValueError(f"unsupported language: {lang!r}")
+        raise ValueError(f"unsupported language: {language!r}")
     return MappingProxyType(FOOTNOTE_DEFINITIONS[key])
 
 

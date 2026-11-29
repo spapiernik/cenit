@@ -176,6 +176,15 @@ COLUMN_STYLES: dict[str, str] = {
     "participants": "bold bright_cyan",
 }
 
+TABLE_STYLE: dict[str, Any] = {
+    "style": "bright_white",
+    "border_style": "bright_black",
+    "header_style": "bold bright_cyan",
+    "title_style": "bold bright_magenta",
+    "row_styles": ("on #1b2130", "on #242c3e"),
+    "box": box.ROUNDED,
+}
+
 DEFAULT_COLUMNS: dict[type, tuple[str, ...]] = {
     Participant: (
         Column.ROW_NUMBER.value,
@@ -226,6 +235,7 @@ class _GroupedTable:
         border_style: str,
         row_styles: tuple[str, ...],
         width: int | None,
+        table_box: Any = box.ROUNDED,
     ) -> None:
         self.title = title
         self.labels = labels
@@ -239,9 +249,10 @@ class _GroupedTable:
         self.border_style = border_style
         self.row_styles = row_styles
         self.width = width
+        self.table_box = table_box
 
     def __rich_console__(self, console: Console, options: ConsoleOptions) -> RenderResult:
-        chosen_box = box.ROUNDED.substitute(options)
+        chosen_box = self.table_box.substitute(options)
         border_style = console.get_style(self.border_style)
         header_style = console.get_style(self.header_style)
         widths = self._column_widths(console, options)
@@ -304,7 +315,7 @@ class _GroupedTable:
                 lines.append(self._border(group_widths, divider, border_style))
                 leaf_labels = tuple(
                     label
-                    if any(start <= index < end for _, start, end in spans)
+                    if any(start <= index < end and end - start > 1 for _, start, end in spans)
                     else ""
                     for index, label in enumerate(self.labels)
                 )
@@ -358,7 +369,7 @@ class _GroupedTable:
 
     def _column_widths(self, console: Console, options: ConsoleOptions) -> tuple[int, ...]:
         probe = Table(
-            box=box.ROUNDED,
+            box=self.table_box,
             show_header=self.show_header,
             pad_edge=True,
             expand=False,
@@ -440,37 +451,31 @@ class _GroupedTable:
 class _Config:
     """Internal rendering configuration."""
 
-    lang: Language = "en"
+    language: Language = "en"
     columns: tuple[str, ...] | None = None
     headers: bool = True
-    groups: bool = False
     title: str | None = None
-    style: str = "dim"
-    notes: bool = True
     na: bool = False
     width: int | None = None
 
     def __post_init__(self) -> None:
         try:
-            normalized = LANGUAGE_ALIASES[self.lang.lower()]
+            normalized = LANGUAGE_ALIASES[self.language.lower()]
         except (AttributeError, KeyError) as exc:
-            raise ValueError(f"unsupported lang: {self.lang}") from exc
-        object.__setattr__(self, "lang", normalized)
+            raise ValueError(f"unsupported language: {self.language}") from exc
+        object.__setattr__(self, "language", normalized)
 
     def render(self, value: Any) -> RenderableType:
         """Return a Rich renderable for ``value``."""
         sections = self._sections(value)
-        footnotes = self._footnote_items(value) if self.notes else ()
-        if not sections and not footnotes:
+        if not sections:
             return Group()
         renderables: list[RenderableType] = []
         for section in sections:
-            if self.headers and self.groups and section.groups:
+            if self.headers and section.groups:
                 renderables.append(self._grouped_table(section))
             else:
                 renderables.append(self._rich_table(section))
-        if footnotes:
-            renderables.append(self._footnote_block(footnotes))
         if len(renderables) == 1:
             return renderables[0]
         return Group(*renderables)
@@ -505,7 +510,7 @@ class _Config:
         return (self._scalar_section([value]),)
 
     def _footnote_items(self, value: Any) -> tuple[tuple[str, str], ...]:
-        definitions = FOOTNOTE_DEFINITIONS[self.lang]
+        definitions = FOOTNOTE_DEFINITIONS[self.language]
         markers = sorted(
             self._collect_markers(value, []),
             key=lambda marker: (len(marker), marker),
@@ -549,7 +554,7 @@ class _Config:
         return Panel(table, title=self._label("footnotes"), border_style="bright_black")
 
     def _label(self, name: str) -> str:
-        return LABELS[self.lang].get(name, name.replace("_", " ").title())
+        return LABELS[self.language].get(name, name.replace("_", " ").title())
 
     def _format(self, value: Any) -> str:
         if value is None:
@@ -559,11 +564,11 @@ class _Config:
         if isinstance(value, bool):
             return "SI" if value else "NO"
         if isinstance(value, AccountNumberLengthScope):
-            return SCOPE_LABELS[self.lang].get(value.value, value.value)
+            return SCOPE_LABELS[self.language].get(value.value, value.value)
         if isinstance(value, AccountType):
-            return ACCOUNT_TYPE_LABELS[self.lang].get(value.value, value.value)
+            return ACCOUNT_TYPE_LABELS[self.language].get(value.value, value.value)
         if isinstance(value, EntityType):
-            return ENTITY_TYPE_LABELS[self.lang].get(value.value, value.value)
+            return ENTITY_TYPE_LABELS[self.language].get(value.value, value.value)
         if isinstance(value, Enum):
             return str(value.value)
         if isinstance(value, AccountNumberLengthVariant):
@@ -576,7 +581,7 @@ class _Config:
             data = self._flatten_record(value)
             return ", ".join(f"{key}={self._format(item)}" for key, item in data.items())
         if isinstance(value, str):
-            return ENTITY_TYPE_LABELS[self.lang].get(value, value)
+            return ENTITY_TYPE_LABELS[self.language].get(value, value)
         return str(value)
 
     def _flatten_record(self, value: Any) -> dict[str, Any]:
@@ -599,17 +604,18 @@ class _Config:
     def _column_groups(
         self, names: Sequence[str]
     ) -> tuple[tuple[str, int, int, bool], ...]:
-        if not self.groups or not names:
+        if not names:
             return ()
-        keys = tuple(key for key in ACCOUNT_COLUMN_KEYS if key in names)
         groups: list[tuple[str, int, int, bool]] = []
         index = 0
         while index < len(names):
-            if keys and tuple(names[index : index + len(keys)]) == keys:
+            if names[index] in ACCOUNT_COLUMN_KEYS:
+                start = index
+                while index < len(names) and names[index] in ACCOUNT_COLUMN_KEYS:
+                    index += 1
                 groups.append(
-                    (self._label("account_type_and_length"), index, index + len(keys), True)
+                    (self._label("account_type_and_length"), start, index, True)
                 )
-                index += len(keys)
             else:
                 groups.append((self._label(names[index]), index, index + 1, False))
                 index += 1
@@ -707,6 +713,7 @@ class _Config:
         return groups
 
     def _grouped_table(self, section: _TableSection) -> _GroupedTable:
+        style = TABLE_STYLE
         return _GroupedTable(
             title=section.title,
             labels=tuple(label for _, label in section.columns),
@@ -717,23 +724,25 @@ class _Config:
             ),
             show_header=self.headers,
             show_lines=False,
-            header_style="bold bright_cyan",
-            title_style="bold bright_magenta",
-            border_style="bright_black",
-            row_styles=("on #1b2130", "on #242c3e"),
+            header_style=style["header_style"],
+            title_style=style["title_style"],
+            border_style=style["border_style"],
+            row_styles=style["row_styles"],
             width=self.width,
+            table_box=style["box"],
         )
 
     def _rich_table(self, section: _TableSection) -> Table:
+        style = TABLE_STYLE
         table = Table(
             title=section.title,
             show_header=self.headers,
-            box=box.ROUNDED,
-            style="bright_white",
-            border_style="bright_black",
-            header_style="bold bright_cyan",
-            title_style="bold bright_magenta",
-            row_styles=("on #1b2130", "on #242c3e"),
+            box=style["box"],
+            style=style["style"],
+            border_style=style["border_style"],
+            header_style=style["header_style"],
+            title_style=style["title_style"],
+            row_styles=style["row_styles"],
             show_lines=False,
             expand=False,
             pad_edge=True,
@@ -753,9 +762,13 @@ class _Config:
 __all__ = ["show", "to_text", "to_html", "to_svg", "explore"]
 
 
-def _column_keys(columns: Iterable[ColumnKey] | None) -> tuple[str, ...] | None:
+def _column_keys(
+    columns: ColumnKey | Iterable[ColumnKey] | None,
+) -> tuple[str, ...] | None:
     if columns is None:
         return None
+    if isinstance(columns, (str, Enum)):
+        columns = (columns,)
     keys: list[str] = []
     for column in columns:
         value = column.value if isinstance(column, Enum) else str(column)
@@ -768,24 +781,18 @@ def _column_keys(columns: Iterable[ColumnKey] | None) -> tuple[str, ...] | None:
 
 def _config(
     *,
-    lang: Language,
-    columns: Iterable[ColumnKey] | None,
+    language: Language,
+    columns: ColumnKey | Iterable[ColumnKey] | None,
     headers: bool,
-    groups: bool,
     title: str | None,
-    style: str,
-    notes: bool,
     na: bool,
     width: int | None,
 ) -> _Config:
     return _Config(
-        lang=lang,
+        language=language,
         columns=_column_keys(columns),
         headers=headers,
-        groups=groups,
         title=title,
-        style=style,
-        notes=notes,
         na=na,
         width=width,
     )
@@ -794,13 +801,10 @@ def _config(
 def show(
     value: Any,
     *,
-    lang: Language = "en",
-    columns: Iterable[ColumnKey] | None = None,
+    language: Language = "en",
+    columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
-    groups: bool = False,
     title: str | None = None,
-    style: str = "dim",
-    notes: bool = True,
     na: bool = False,
     width: int | None = None,
     console: Console | None = None,
@@ -810,9 +814,9 @@ def show(
     ``value`` accepts a participant, totals, a mapping, a sequence or nested
     values. Sequences become separate sections, each with its own title.
 
-    ``lang`` chooses English or Spanish labels. It accepts ``"en"``, ``"eng"``,
-    ``"es"`` and ``"spa"``. Labels include column headings, boolean values and
-    the footnote panel, but not data values from the source dataset.
+    ``language`` chooses English or Spanish labels. It accepts ``"en"``, ``"eng"``,
+    ``"es"`` and ``"spa"``. Labels include column headings and boolean values,
+    but not data values from the source dataset.
 
     ``columns`` chooses which fields appear and in what order. Pass
     ``Column`` members or raw key strings. ``Column.ACCOUNT_TYPE_AND_LENGTH``
@@ -820,25 +824,20 @@ def show(
     ``Column.AccountTypeAndLength.SAVINGS`` to show only one account column.
 
     ``headers`` shows the column heading row by default. Set it to ``False``
-    for a compact table with data only. ``groups`` places selected account
-    columns under one ``Account Type and Length`` heading when headers are on.
+    for a compact table with data only. Selected account columns are grouped
+    under one ``Account Type and Length`` heading when headers are on.
     ``title`` replaces the title when ``value`` renders as a single section.
-    ``style`` sets the Rich style used for table borders.
 
-    ``notes`` adds the translated footnote panel. ``na`` renders ``N/A`` for
-    empty account-length cells instead of leaving them blank. ``width`` sets
-    the width of the default console. ``console`` supplies a custom Rich
-    console; when given, ``width`` is ignored. Separator rules are never
-    drawn between sections.
+    ``na`` renders ``N/A`` for empty account-length cells instead of leaving
+    them blank. ``width`` sets the width of the default console. ``console``
+    supplies a custom Rich console; when given, ``width`` is ignored.
+    Separator rules are never drawn between sections.
     """
     config = _config(
-        lang=lang,
+        language=language,
         columns=columns,
         headers=headers,
-        groups=groups,
         title=title,
-        style=style,
-        notes=notes,
         na=na,
         width=width,
     )
@@ -848,13 +847,10 @@ def show(
 def to_text(
     value: Any,
     *,
-    lang: Language = "en",
-    columns: Iterable[ColumnKey] | None = None,
+    language: Language = "en",
+    columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
-    groups: bool = False,
     title: str | None = None,
-    style: str = "dim",
-    notes: bool = True,
     na: bool = False,
     width: int | None = None,
 ) -> str:
@@ -868,13 +864,10 @@ def to_text(
     True
     """
     config = _config(
-        lang=lang,
+        language=language,
         columns=columns,
         headers=headers,
-        groups=groups,
         title=title,
-        style=style,
-        notes=notes,
         na=na,
         width=width,
     )
@@ -884,13 +877,10 @@ def to_text(
 def to_html(
     value: Any,
     *,
-    lang: Language = "en",
-    columns: Iterable[ColumnKey] | None = None,
+    language: Language = "en",
+    columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
-    groups: bool = False,
     title: str | None = None,
-    style: str = "dim",
-    notes: bool = True,
     na: bool = False,
     width: int | None = None,
 ) -> str:
@@ -903,13 +893,10 @@ def to_html(
     True
     """
     config = _config(
-        lang=lang,
+        language=language,
         columns=columns,
         headers=headers,
-        groups=groups,
         title=title,
-        style=style,
-        notes=notes,
         na=na,
         width=width,
     )
@@ -919,13 +906,10 @@ def to_html(
 def to_svg(
     value: Any,
     *,
-    lang: Language = "en",
-    columns: Iterable[ColumnKey] | None = None,
+    language: Language = "en",
+    columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
-    groups: bool = False,
     title: str | None = None,
-    style: str = "dim",
-    notes: bool = True,
     na: bool = False,
     width: int | None = None,
 ) -> str:
@@ -938,13 +922,10 @@ def to_svg(
     True
     """
     config = _config(
-        lang=lang,
+        language=language,
         columns=columns,
         headers=headers,
-        groups=groups,
         title=title,
-        style=style,
-        notes=notes,
         na=na,
         width=width,
     )
@@ -954,27 +935,23 @@ def to_svg(
 def explore(
     value: Any,
     *,
-    lang: Language = "en",
-    columns: Iterable[ColumnKey] | None = None,
+    language: Language = "en",
+    columns: ColumnKey | Iterable[ColumnKey] | None = None,
     title: str | None = None,
-    notes: bool = True,
-    width: int | None = None,
+    width: int | None = None
 ) -> None:
     """Open the Textual table explorer.
 
-    ``columns`` takes ``Column`` members or strings. ``lang`` selects English or
-    Spanish labels. ``title``, ``notes`` and ``width`` control the view.
+    ``columns`` takes ``Column`` members or strings. ``language`` selects English or
+    Spanish labels. ``title`` and ``width`` control the view.
     """
     from ._tui import run_explorer
 
     config = _config(
-        lang=lang,
+        language=language,
         columns=columns,
         headers=True,
-        groups=False,
         title=title,
-        style="dim",
-        notes=notes,
         na=False,
         width=width,
     )
