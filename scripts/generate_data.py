@@ -50,16 +50,19 @@ LENGTH_TOKEN = re.compile(
 
 
 def read_json(path: Path) -> dict[str, Any]:
+    """Read and parse a JSON file."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def date_expression(value: date | str) -> str:
+    """Render a date or raw string as Python source."""
     if isinstance(value, date):
         return f"date({value.year}, {value.month}, {value.day})"
     return repr(value)
 
 
 def parse_operation_start(value: str) -> date | str:
+    """Parse an operation start value into a date or note string."""
     label = str(value).strip()
     match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", label)
     if match is None:
@@ -69,6 +72,7 @@ def parse_operation_start(value: str) -> date | str:
 
 
 def parse_boolean(value: str) -> bool:
+    """Parse a Spanish yes/no value into a boolean."""
     if value == "SI":
         return True
     if value == "NO":
@@ -77,6 +81,7 @@ def parse_boolean(value: str) -> bool:
 
 
 def parse_length_variants(value: str) -> tuple[tuple[tuple[int, ...], str], ...]:
+    """Parse account length variants and footnote markers."""
     variants: list[tuple[tuple[int, ...], str]] = []
     for match in LENGTH_TOKEN.finditer(value or ""):
         parenthesized = match.group("parenthesized")
@@ -106,11 +111,13 @@ def parse_length_variants(value: str) -> tuple[tuple[tuple[int, ...], str], ...]
 
 
 def canonicalize_entity_type_key(key: str) -> str:
+    """Normalize entity type keys to canonical spellings."""
     normalized = str(key).strip().lower()
     return ENTITY_TYPE_ALIASES.get(normalized, normalized)
 
 
 def entity_types_expression(record: dict[str, Any]) -> str:
+    """Render participant entity types as Python enum members."""
     flags = {
         canonicalize_entity_type_key(key): value
         for key, value in record["tipo_de_entidad"].items()
@@ -125,6 +132,7 @@ def entity_types_expression(record: dict[str, Any]) -> str:
 
 
 def scope_expression(markers: str) -> str:
+    """Render account length scope for footnote markers."""
     if not markers:
         return "AccountNumberLengthScope.STANDARD"
     return f"AccountNumberLengthScope.{MARKER_SCOPES[markers]}"
@@ -133,6 +141,7 @@ def scope_expression(markers: str) -> str:
 def render_variants(
     variants: tuple[tuple[tuple[int, ...], str], ...], indent: int
 ) -> str:
+    """Render account length variants as Python source."""
     if not variants:
         return "()"
     pad = " " * indent
@@ -152,6 +161,7 @@ def collect_footnotes(
     note: str | None,
     groups: tuple[tuple[tuple[tuple[int, ...], str], ...], ...],
 ) -> tuple[str, ...]:
+    """Collect unique known footnote markers for a participant."""
     candidates: list[str] = []
     if note:
         candidates.append(note)
@@ -167,6 +177,7 @@ def collect_footnotes(
 
 
 def render_participant(record: dict[str, Any]) -> str:
+    """Render a participant record as Python source."""
     account = record["tipo_de_cuenta_y_longitud"]
     deposit = account["depósito_electrónico_o_de_bajo_monto"]
     operation_start = parse_operation_start(record["inicio_de_operación"])
@@ -199,6 +210,7 @@ def render_participant(record: dict[str, Any]) -> str:
 
 
 def csv_lines_expression(dataset: dict[str, Any]) -> str:
+    """Render a mapping of CENIT codes to source CSV lines."""
     lines = CSV_PATH.read_text(encoding="utf-8-sig").splitlines()
     pairs = [
         (row, line)
@@ -214,6 +226,7 @@ def csv_lines_expression(dataset: dict[str, Any]) -> str:
 
 
 def render_module(dataset: dict[str, Any], source: dict[str, Any], version: str) -> str:
+    """Render the generated cenit._data module."""
     if dataset["schema_version"] != SCHEMA_VERSION:
         raise ValueError("dataset schema version does not match the generator")
     if source["schema_version"] != SCHEMA_VERSION:
@@ -300,6 +313,7 @@ TOTALS = Totals(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Generate or verify the compiled CENIT data module."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check",

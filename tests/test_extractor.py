@@ -1,3 +1,5 @@
+"""Tests for PDF extraction and normalization."""
+
 import json
 import sys
 import unittest
@@ -11,7 +13,10 @@ import extract
 
 
 class ExtractorTest(unittest.TestCase):
+    """Verify extraction behavior against fixtures and edge cases."""
+
     def test_change_log_parser_groups_wrapped_entries(self) -> None:
+        """Group wrapped change log entries by date and text."""
         text = """\
         CONTROL DE CAMBIOS
         27 de noviembre de 2026 - Se incluye a NU COLOMBIA COMPAÑÍA DE
@@ -37,6 +42,7 @@ class ExtractorTest(unittest.TestCase):
         self.assertEqual(entries[2]["date"], "2026-10-07")
 
     def test_fixture_matches_committed_dataset(self) -> None:
+        """Match the committed dataset when extracting the fixture PDF."""
         fixture = ROOT / "tests" / "fixtures" / "cenit_codes.pdf"
         golden = json.loads(
             (ROOT / "data" / "current" / "cenit.json").read_text(
@@ -64,11 +70,13 @@ class ExtractorTest(unittest.TestCase):
         self.assertFalse(compare.compare(golden, current)["changed"])
 
     def test_totals_label_detection(self) -> None:
+        """Detect totals labels with normalized spacing."""
         self.assertTrue(extract.is_totals_label("TOTAL PARTICIPANTES EN CENIT"))
         self.assertTrue(extract.is_totals_label("  TOTAL   PARTICIPANTES EN CENIT  "))
         self.assertFalse(extract.is_totals_label("TOTAL PARTICIPANTES"))
 
     def test_sedpe_spelling_is_canonicalized(self) -> None:
+        """Canonicalize SEDPE spelling in extracted results."""
         fixture = ROOT / "tests" / "fixtures" / "cenit_codes.pdf"
         result = extract.extract(fixture, 1, None)
         payload = json.dumps(

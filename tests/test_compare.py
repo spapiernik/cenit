@@ -1,3 +1,5 @@
+"""Tests for semantic CENIT dataset comparison."""
+
 import sys
 import unittest
 from pathlib import Path
@@ -9,6 +11,7 @@ import compare
 
 
 def record(code: str, name: str, position: int = 1) -> dict:
+    """Build a minimal participant record for comparison tests."""
     return {
         "posición": position,
         "participante": name,
@@ -18,7 +21,10 @@ def record(code: str, name: str, position: int = 1) -> dict:
 
 
 class CompareTest(unittest.TestCase):
+    """Verify semantic comparison and markdown rendering."""
+
     def test_detects_semantic_changes_only(self) -> None:
+        """Detect semantic participant and totals changes."""
         previous = {
             "source": {"sha256": "old"},
             "participants": [record("1000", "OLD S.A."), record("1001", "KEEP S.A.")],
@@ -43,6 +49,7 @@ class CompareTest(unittest.TestCase):
         self.assertNotIn("posición", str(result["changed_participants"]))
 
     def test_identical_data_after_key_normalization(self) -> None:
+        """Ignore non-semantic differences after normalization."""
         previous = {"participants": [record("1000", "NAME")], "totals": {"sedpe": "1"}}
         current = {"participants": [record("1000", "NAME", 99)], "totals": {"sedpe": "1"}}
 
@@ -52,6 +59,7 @@ class CompareTest(unittest.TestCase):
         self.assertIn("No changes", compare.render_markdown(result))
 
     def test_render_includes_provenance_names_and_recent_change_log(self) -> None:
+        """Render provenance, participant details, and recent change log."""
         previous = {
             "source": {"sha256": "old", "document_date": "2026-10-07"},
             "participants": [record("1000", "KEEP S.A.")],
@@ -99,6 +107,7 @@ class CompareTest(unittest.TestCase):
         self.assertNotIn("Old entry", body)
 
     def test_large_changed_sections_are_collapsed(self) -> None:
+        """Collapse large changed field sections in markdown output."""
         before = record("1000", "KEEP S.A.")
         after = record("1000", "KEEP S.A.")
         for index in range(11):

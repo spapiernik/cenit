@@ -87,6 +87,8 @@ ENTITY_COLUMNS = {
 
 @dataclass(frozen=True)
 class ColumnSpec:
+    """Describe a data column extracted from the CENIT PDF table."""
+
     key: str
     label: str
     index: int
@@ -97,6 +99,8 @@ class ColumnSpec:
 
 @dataclass(frozen=True)
 class HeaderSpec:
+    """Describe a header cell span in the CENIT PDF table."""
+
     key: str
     label: str
     start: int
@@ -223,6 +227,7 @@ ROTATED_MATRIX_TOLERANCE = 0.1
 
 
 def clean_text(value: Any) -> str:
+    """Normalize extracted whitespace in text values."""
     if value is None:
         return ""
     return canonicalize_sedpe(
@@ -231,21 +236,25 @@ def clean_text(value: Any) -> str:
 
 
 def canonicalize_sedpe(value: str) -> str:
+    """Normalize SEDPE spelling variants."""
     return re.sub(r"sedpe|seped", "SEDPE", value or "", flags=re.IGNORECASE)
 
 
 def normalize_label(value: str) -> str:
+    """Normalize labels for case-insensitive matching."""
     value = unicodedata.normalize("NFKD", canonicalize_sedpe(value))
     value = "".join(char for char in value if not unicodedata.combining(char))
     return re.sub(r"[^a-z0-9]", "", value.lower())
 
 
 def is_totals_label(value: str) -> bool:
+    """Return whether a label marks the totals row."""
     tokens = tuple(token.lower() for token in clean_text(value).split())
     return tokens == TOTALS_ROW_TOKENS
 
 
 def file_sha256(path: Path) -> str:
+    """Compute the SHA-256 checksum of a file."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(65536), b""):
@@ -254,6 +263,7 @@ def file_sha256(path: Path) -> str:
 
 
 def find_source_date(pdf_path: Path) -> str | None:
+    """Find the document date in the PDF text."""
     with pdfplumber.open(pdf_path) as pdf:
         for page in pdf.pages:
             match = DATE_PATTERN.search(page.extract_text() or "")
@@ -267,6 +277,7 @@ def find_source_date(pdf_path: Path) -> str | None:
 
 
 def parse_change_log(text: str) -> list[dict[str, str]]:
+    """Parse the official change log section from PDF text."""
     lines = [line.strip() for line in text.splitlines()]
     start = next(
         (index + 1 for index, line in enumerate(lines) if CHANGE_LOG_MARKER in line.upper()),
@@ -303,6 +314,7 @@ def parse_change_log(text: str) -> list[dict[str, str]]:
 
 
 def group_positions(values: list[float], tolerance: float) -> list[float]:
+    """Group nearby numeric positions within a tolerance."""
     values = sorted(values)
     if not values:
         return []
@@ -316,6 +328,7 @@ def group_positions(values: list[float], tolerance: float) -> list[float]:
 
 
 def union_length(intervals: list[tuple[float, float]]) -> float:
+    """Return the total length covered by merged intervals."""
     if not intervals:
         return 0.0
     ordered = sorted(intervals)
@@ -331,6 +344,7 @@ def union_length(intervals: list[tuple[float, float]]) -> float:
 
 
 def find_grid(page: Any) -> tuple[list[float], list[float], list[float]]:
+    """Detect table grid lines from the PDF page."""
     """Return x boundaries, y boundaries and the raw data row boundaries."""
     tall_curves = [
         curve
@@ -381,6 +395,7 @@ def find_grid(page: Any) -> tuple[list[float], list[float], list[float]]:
 def find_data_boundaries(
     page: Any, x_boundaries: list[float], y_boundaries: list[float]
 ) -> tuple[list[float], int]:
+    """Locate data row and column boundaries from detected grid lines."""
     """Cut the horizontal boundaries at the bottom of the totals row."""
     words = page.extract_words()
     total_words = [
@@ -420,6 +435,7 @@ def find_data_boundaries(
 
 
 def column_index_for_x(x: float, x_boundaries: list[float]) -> int | None:
+    """Return the column index containing an x coordinate."""
     shifted = x + BOUNDARY_OFFSET
     for index in range(len(x_boundaries) - 1):
         if x_boundaries[index] <= shifted < x_boundaries[index + 1]:
@@ -428,12 +444,14 @@ def column_index_for_x(x: float, x_boundaries: list[float]) -> int | None:
 
 
 def is_rotated(char: dict[str, Any]) -> bool:
+    """Return whether a PDF character is rotated text."""
     return abs(float(char["matrix"][0])) < ROTATED_MATRIX_TOLERANCE
 
 
 def read_header_text(
     page: Any, x_boundaries: list[float], header_bottom: float, spec: HeaderSpec
 ) -> str:
+    """Read header text for a column from the PDF page."""
     chars = [
         char
         for char in page.chars
@@ -466,6 +484,7 @@ def read_header_text(
 def validate_headers(
     page: Any, x_boundaries: list[float], header_bottom: float
 ) -> list[dict[str, Any]]:
+    """Validate expected PDF headers and return located columns."""
     results = []
     for spec in HEADERS:
         found = canonicalize_sedpe(read_header_text(page, x_boundaries, header_bottom, spec))
@@ -486,6 +505,7 @@ def validate_headers(
 
 
 def extract_matrix(page: Any, x_boundaries: list[float], y_boundaries: list[float]) -> list[list[str]]:
+    """Extract table cell text into a row/column matrix."""
     words = page.extract_words()
     cells: dict[tuple[int, int], dict[float, list[dict[str, Any]]]] = defaultdict(
         lambda: defaultdict(list)
@@ -516,6 +536,7 @@ def extract_matrix(page: Any, x_boundaries: list[float], y_boundaries: list[floa
 
 
 def issue(code: str, message: str, **location: Any) -> dict[str, Any]:
+    """Create a structured extraction issue record."""
     entry: dict[str, Any] = {"code": code, "message": message}
     if location:
         entry["location"] = location
@@ -523,6 +544,7 @@ def issue(code: str, message: str, **location: Any) -> dict[str, Any]:
 
 
 def convert_participant(row: list[str], position: int) -> dict[str, Any]:
+    """Convert a raw table row into a participant record."""
     tipo_de_entidad = {}
     for index, key in ENTITY_COLUMNS.items():
         mark = clean_text(row[index]).upper()
@@ -556,6 +578,7 @@ def convert_participant(row: list[str], position: int) -> dict[str, Any]:
 def validate_records(
     records: list[dict[str, Any]], total_row: list[str], declared_participants: int
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Validate extracted records and totals for consistency."""
     issues: list[dict[str, Any]] = []
     unextracted: list[dict[str, Any]] = []
 
@@ -659,6 +682,7 @@ def validate_records(
 def build_column_report(
     x_boundaries: list[float], matrix: list[list[str]], headers: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
+    """Summarize extraction issues and coverage by column."""
     header_by_key = {header["key"]: header for header in headers}
     parent_keys = {spec.parent for spec in COLUMNS if spec.parent}
     parent_headers = {
@@ -700,6 +724,7 @@ def build_report(
     unextracted: list[dict[str, Any]], declared_participants: int,
     change_log: list[dict[str, str]],
 ) -> dict[str, Any]:
+    """Build the extraction report payload."""
     columns = result["column_report"]
     failed_labels = [header for header in headers if not header["matched"]]
     return {
@@ -737,6 +762,7 @@ def build_report(
 
 
 def write_outputs(result: dict[str, Any], report: dict[str, Any], prefix: Path, allow_errors: bool) -> dict[str, Path]:
+    """Write extraction outputs to disk."""
     prefix.parent.mkdir(parents=True, exist_ok=True)
     outputs = {}
 
@@ -785,6 +811,7 @@ def write_outputs(result: dict[str, Any], report: dict[str, Any], prefix: Path, 
 
 
 def extract(pdf_path: Path, page_number: int, source_url: str | None) -> dict[str, Any]:
+    """Extract CENIT data and report information from a PDF."""
     with pdfplumber.open(pdf_path) as pdf:
         if not 1 <= page_number <= len(pdf.pages):
             raise ValueError(
@@ -864,6 +891,7 @@ def extract(pdf_path: Path, page_number: int, source_url: str | None) -> dict[st
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line argument parser."""
     parser = argparse.ArgumentParser(
         description="Extract the CENIT participants table from the Banrep PDF."
     )
@@ -894,6 +922,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the PDF extraction CLI."""
     args = build_parser().parse_args(argv)
     if not args.pdf.is_file():
         print(f"ERROR: PDF not found: {args.pdf}", file=sys.stderr)

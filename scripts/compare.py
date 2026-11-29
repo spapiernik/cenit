@@ -37,6 +37,7 @@ ACCOUNT_FIELD_LABELS = {
 
 
 def flatten(value: Any, prefix: str = "") -> dict[str, Any]:
+    """Flatten nested dictionaries into dotted-path keys."""
     if not isinstance(value, dict):
         return {prefix: value} if prefix else {}
     flattened: dict[str, Any] = {}
@@ -50,6 +51,7 @@ def flatten(value: Any, prefix: str = "") -> dict[str, Any]:
 
 
 def participant_index(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Index participant records by CENIT code."""
     index: dict[str, dict[str, Any]] = {}
     for record in records:
         code = str(record.get("código_cenit") or f"row-{record.get('posición', '?')}")
@@ -58,6 +60,7 @@ def participant_index(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]
 
 
 def field_changes(before: Any, after: Any) -> list[dict[str, Any]]:
+    """Return semantic field changes between two values."""
     before_flat = flatten(before)
     after_flat = flatten(after)
     changes = []
@@ -72,14 +75,17 @@ def field_changes(before: Any, after: Any) -> list[dict[str, Any]]:
 
 
 def participant_name(record: dict[str, Any]) -> str:
+    """Return the participant name from a record."""
     return str(record.get("participante") or "")
 
 
 def operation_start(record: dict[str, Any]) -> str:
+    """Return the operation start value from a record."""
     return str(record.get("inicio_de_operación") or "")
 
 
 def entity_types(record: dict[str, Any]) -> str:
+    """Return a display string for participant entity types."""
     flags = record.get("tipo_de_entidad") or {}
     return ", ".join(
         ENTITY_TYPE_LABELS["en"][ENTITY_KEYS[key]]
@@ -91,6 +97,7 @@ def entity_types(record: dict[str, Any]) -> str:
 def recent_change_log(
     entries: list[dict[str, Any]], previous_date: str | None
 ) -> list[dict[str, Any]]:
+    """Filter official change log entries newer than a previous date."""
     if not previous_date:
         return list(entries)
     return [entry for entry in entries if str(entry.get("date", "")) > previous_date]
@@ -102,6 +109,7 @@ def compare(
     previous_report: dict[str, Any] | None = None,
     current_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """Compare two datasets and return a semantic diff summary."""
     previous_records = participant_index(previous.get("participants", []))
     current_records = participant_index(current.get("participants", []))
 
@@ -159,6 +167,7 @@ def compare(
 
 
 def label(path: str) -> str:
+    """Return a human-readable label for a flattened field path."""
     parts = path.split(".")
     if parts[0] == "tipo_de_entidad" and len(parts) > 1:
         key = ENTITY_KEYS.get(parts[1])
@@ -183,6 +192,7 @@ def label(path: str) -> str:
 
 
 def display(value: Any) -> str:
+    """Format a value for markdown display."""
     if isinstance(value, str):
         return f"`{value}`" if value else "`(empty)`"
     if isinstance(value, bool):
@@ -193,14 +203,17 @@ def display(value: Any) -> str:
 
 
 def cell(value: Any) -> str:
+    """Format a markdown table cell value."""
     return display(value).replace("|", "\\|")
 
 
 def text_cell(value: Any) -> str:
+    """Format a plain text markdown table cell."""
     return str(value or "None").replace("|", "\\|")
 
 
 def format_date(value: str | None) -> str:
+    """Format an ISO date string for markdown output."""
     if not value:
         return "unknown"
     try:
@@ -210,6 +223,7 @@ def format_date(value: str | None) -> str:
 
 
 def render_markdown(result: dict[str, Any]) -> str:
+    """Render a comparison result as markdown."""
     source = result.get("current_source") or {}
     previous_source = result.get("previous_source") or {}
     url = source.get("url")
@@ -333,6 +347,7 @@ def render_markdown(result: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the dataset comparison CLI."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path, help="Committed dataset")
     parser.add_argument("current", type=Path, help="Newly extracted dataset")
