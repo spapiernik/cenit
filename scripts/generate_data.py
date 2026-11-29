@@ -185,7 +185,7 @@ def render_participant(record: dict[str, Any]) -> str:
         f"        operation_start_date={date_expression(operation_start)},",
         f"        entity_types={entity_types_expression(record)},",
         f"        supports_debit_transactions={parse_boolean(record['aplica_transacciones_débito'])!r},",
-        "        account_types_and_lengths=AccountTypesAndLengths(",
+        "        account_type_and_length=AccountTypeAndLength(",
         f"            savings={render_variants(savings, 16)},",
         f"            checking={render_variants(checking, 16)},",
         "            electronic_or_low_value_deposit="
@@ -253,7 +253,7 @@ from typing import Mapping
 from cenit._types import (
     AccountNumberLengthScope,
     AccountNumberLengthVariant,
-    AccountTypesAndLengths,
+    AccountTypeAndLength,
     EntityType,
     EntityTypeTotals,
     Participant,

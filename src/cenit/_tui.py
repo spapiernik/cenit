@@ -6,7 +6,7 @@ from textual.app import App, ComposeResult
 from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Footer, Header, Static
 
-from .view import View
+from .view import _Config
 
 
 class CenitExplorer(App[None]):
@@ -51,13 +51,13 @@ class CenitExplorer(App[None]):
 
     BINDINGS = [("q", "quit", "Quit")]
 
-    def __init__(self, config: View, value: object) -> None:
+    def __init__(self, config: _Config, value: object) -> None:
         super().__init__()
         self._config = config
         self._sections = tuple(
-            section for section in config.sections(value) if section.columns
+            section for section in config._sections(value) if section.columns
         )
-        self._footnotes = config.footnote_items(value) if config.show_footnotes else ()
+        self._footnotes = config._footnote_items(value) if config.notes else ()
         self.title = config.title or "CENIT data"
 
     def compose(self) -> ComposeResult:
@@ -67,7 +67,7 @@ class CenitExplorer(App[None]):
             for section in self._sections:
                 yield Static(section.title, classes="section-title")
                 table = DataTable(
-                    show_header=self._config.show_columns,
+                    show_header=self._config.headers,
                     show_row_labels=False,
                     zebra_stripes=True,
                     cell_padding=1,
@@ -87,6 +87,6 @@ class CenitExplorer(App[None]):
         yield Footer()
 
 
-def run_explorer(config: View, value: object) -> None:
+def run_explorer(config: _Config, value: object) -> None:
     """Run the Textual explorer for ``value``."""
     CenitExplorer(config, value).run()

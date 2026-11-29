@@ -1,4 +1,4 @@
-"""Public data types for the CENIT library."""
+"""Immutable public data types returned by ``cenit``."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from datetime import date, datetime
 from enum import StrEnum
 
 class EntityType(StrEnum):
+    """Participant category. ``"seped"`` is accepted as an alias."""
+
     BANK = "bank"
     FINANCIAL_COOPERATIVE = "financial_cooperative"
     FINANCIAL_CORPORATION = "financial_corporation"
@@ -29,22 +31,54 @@ class EntityType(StrEnum):
         return None
 
 
-class _RichViewMixin:
-    __slots__ = ()
+class Column(StrEnum):
+    """Column keys accepted by ``cenit.show`` and the ``to_*`` helpers.
 
-    def __rich_console__(self, console, options):
-        from .view import render
+    Use members instead of raw strings when you want editor completion.
+    ``ACCOUNT_TYPE_AND_LENGTH`` expands to every account column. Individual
+    account columns live under ``Column.AccountTypeAndLength``.
 
-        yield render(self)
+    >>> from cenit import Column
+    >>> Column.NAME.value
+    'name'
+    >>> Column.AccountTypeAndLength.SAVINGS.value
+    'savings'
+    """
+
+    ROW_NUMBER = "row_number"
+    NAME = "name"
+    CODE = "code"
+    OPERATION_START_DATE = "operation_start_date"
+    ENTITY_TYPE = "entity_types"
+    SUPPORTS_DEBIT_TRANSACTIONS = "supports_debit_transactions"
+    ACCOUNT_TYPE_AND_LENGTH = "account_type_and_length"
+
+    class AccountTypeAndLength(StrEnum):
+        """Table columns for account type and length fields.
+
+        This is the column selector namespace, not the data record
+        ``AccountTypeAndLength`` exported from ``cenit``.
+        """
+
+        SAVINGS = "savings"
+        CHECKING = "checking"
+        ELECTRONIC_OR_LOW_VALUE_DEPOSIT = "electronic_or_low_value_deposit"
+        ELECTRONIC_OR_LOW_VALUE_DEPOSIT_NAME = (
+            "electronic_or_low_value_deposit_name"
+        )
 
 
 class AccountType(StrEnum):
+    """Account family used for number-length checks."""
+
     SAVINGS = "savings"
     CHECKING = "checking"
     ELECTRONIC_OR_LOW_VALUE_DEPOSIT = "electronic_or_low_value_deposit"
 
 
 class AccountNumberLengthScope(StrEnum):
+    """Condition qualifying a group of account number lengths."""
+
     STANDARD = "standard"
     SPECIAL_COLLECTION_AGREEMENT = "special_collection_agreement"
     INCLUDES_LEADING_ZEROS = "includes_leading_zeros"
@@ -87,20 +121,32 @@ def _coerce_scope(
 
 
 @dataclass(frozen=True, slots=True)
-class AccountNumberLengthVariant(_RichViewMixin):
-    """A source group of account number lengths with its footnote qualifiers."""
+class AccountNumberLengthVariant:
+    """Lengths, footnote markers and scope for one source group."""
 
     lengths: tuple[int, ...]
     footnote_markers: tuple[str, ...] = ()
     scope: AccountNumberLengthScope = AccountNumberLengthScope.STANDARD
 
     def __str__(self) -> str:
-        return ", ".join(str(length) for length in self.lengths)
+        markers = "".join(self.footnote_markers)
+        lengths = ", ".join(str(length) for length in self.lengths)
+        if not lengths:
+            return f"({markers})" if markers else ""
+        if not markers:
+            return lengths
+        if len(self.lengths) > 1:
+            return f"({lengths}){markers}"
+        return f"{lengths}{markers}"
 
 
 @dataclass(frozen=True, slots=True)
-class AccountTypesAndLengths(_RichViewMixin):
-    """Account types, number lengths, and deposit name for one participant."""
+class AccountTypeAndLength:
+    """Accepted account lengths for one participant.
+
+    This is the data record exported as ``cenit.AccountTypeAndLength``, not the
+    table column selectors under ``cenit.Column.AccountTypeAndLength``.
+    """
 
     savings: tuple[AccountNumberLengthVariant, ...] = ()
     checking: tuple[AccountNumberLengthVariant, ...] = ()
@@ -110,7 +156,7 @@ class AccountTypesAndLengths(_RichViewMixin):
     def for_account_type(
         self, account_type: AccountType | str
     ) -> tuple[AccountNumberLengthVariant, ...]:
-        """Return the variants for one account type."""
+        """Return the length groups for an account type or string alias."""
         key = _coerce_account_type(account_type)
         if key is AccountType.SAVINGS:
             return self.savings
@@ -120,8 +166,13 @@ class AccountTypesAndLengths(_RichViewMixin):
 
 
 @dataclass(frozen=True, slots=True)
-class Participant(_RichViewMixin):
-    """One participant row from the versioned CENIT table."""
+class Participant:
+    """One immutable participant row.
+
+    >>> import cenit
+    >>> cenit.get_by_code("1013").code
+    '1013'
+    """
 
     row_number: int
     name: str
@@ -129,7 +180,7 @@ class Participant(_RichViewMixin):
     operation_start_date: date | str
     entity_types: tuple[EntityType, ...]
     supports_debit_transactions: bool
-    account_types_and_lengths: AccountTypesAndLengths
+    account_type_and_length: AccountTypeAndLength
     footnotes: tuple[str, ...] = ()
 
     def supports_account_number_length(
@@ -138,16 +189,23 @@ class Participant(_RichViewMixin):
         length: int,
         scope: AccountNumberLengthScope | str | None = None,
     ) -> bool:
-        """Check whether one account number length is accepted."""
+        """Check whether an account length is accepted, optionally by scope.
+
+        >>> import cenit
+        >>> p = cenit.get_by_code("1013")
+        >>> p.supports_account_number_length("savings", 10)
+        True
+        """
         wanted = _coerce_scope(scope)
         return any(
             int(length) in variant.lengths
-            for variant in self.account_types_and_lengths.for_account_type(account_type)
+            for variant in self.account_type_and_length.for_account_type(account_type)
             if wanted is None or variant.scope == wanted
         )
 
+    @property
     def csv(self) -> str:
-        """Return the exact CSV line for this participant."""
+        """The exact source CSV line for this participant."""
         from . import _data
 
         try:
@@ -157,8 +215,8 @@ class Participant(_RichViewMixin):
 
 
 @dataclass(frozen=True, slots=True)
-class EntityTypeTotals(_RichViewMixin):
-    """Counts by entity type from the totals row."""
+class EntityTypeTotals:
+    """Participant counts by entity type."""
 
     bank: int
     financial_cooperative: int
@@ -170,8 +228,8 @@ class EntityTypeTotals(_RichViewMixin):
 
 
 @dataclass(frozen=True, slots=True)
-class Totals(_RichViewMixin):
-    """Totals row from the versioned CENIT table."""
+class Totals:
+    """Totals row with participant and entity-type counts."""
 
     participants: int
     entity_types: EntityTypeTotals
@@ -179,7 +237,7 @@ class Totals(_RichViewMixin):
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """Provenance of the compiled CENIT snapshot."""
+    """Provenance of the compiled snapshot."""
 
     url: str
     sha256: str
@@ -189,7 +247,12 @@ class Source:
 
 
 def normalize_name(value: str) -> str:
-    """Return an accent-insensitive comparison key for a participant name."""
+    """Lowercase ASCII comparison key used by ``get_by_name``.
+
+    >>> from cenit._types import normalize_name
+    >>> normalize_name("Banco Popular S.A.")
+    'banco popular s a'
+    """
     decomposed = unicodedata.normalize("NFKD", value or "")
     ascii_text = "".join(char for char in decomposed if not unicodedata.combining(char))
     return " ".join(re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).split())

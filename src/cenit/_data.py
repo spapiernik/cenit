@@ -9,7 +9,7 @@ from typing import Mapping
 from cenit._types import (
     AccountNumberLengthScope,
     AccountNumberLengthVariant,
-    AccountTypesAndLengths,
+    AccountTypeAndLength,
     EntityType,
     EntityTypeTotals,
     Participant,
@@ -97,7 +97,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.INFORMATION_OPERATOR,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -112,7 +112,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.INFORMATION_OPERATOR,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -127,7 +127,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2025, 7, 3),
         entity_types=(EntityType.SEDPE,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(
@@ -148,7 +148,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(13,),
@@ -175,7 +175,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(16,),
@@ -202,7 +202,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -235,7 +235,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -268,7 +268,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -301,7 +301,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(5, 7, 13),
@@ -344,7 +344,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(11, 13),
@@ -377,7 +377,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(10,),
@@ -404,7 +404,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9, 13),
@@ -437,7 +437,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(16,),
@@ -470,7 +470,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -497,7 +497,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -524,7 +524,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -551,7 +551,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(10,),
@@ -578,7 +578,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(18,),
@@ -605,7 +605,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -632,7 +632,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(
                     AccountNumberLengthVariant(
@@ -653,7 +653,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(14,),
@@ -674,7 +674,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -701,7 +701,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -728,7 +728,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -743,7 +743,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -770,7 +770,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -803,7 +803,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(11,),
@@ -836,7 +836,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCIAL_CORPORATION,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(16,),
@@ -857,7 +857,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(10,),
@@ -878,7 +878,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.INFORMATION_OPERATOR,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -893,7 +893,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCIAL_COOPERATIVE,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -914,7 +914,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCIAL_COOPERATIVE,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(11,),
@@ -941,7 +941,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCIAL_COOPERATIVE,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(13,),
@@ -962,7 +962,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2025, 9, 1),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(11,),
@@ -989,7 +989,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK, EntityType.INFORMATION_OPERATOR),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(10,),
@@ -1016,7 +1016,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.GOVERNMENT_ENTITY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -1031,7 +1031,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.GOVERNMENT_ENTITY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -1046,7 +1046,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.GOVERNMENT_ENTITY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -1061,7 +1061,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.INFORMATION_OPERATOR,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -1076,7 +1076,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(11,),
@@ -1097,7 +1097,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.GOVERNMENT_ENTITY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -1112,7 +1112,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -1133,7 +1133,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.FINANCIAL_COOPERATIVE,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(14,),
@@ -1154,7 +1154,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2025, 5, 22),
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -1175,7 +1175,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.BANK,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(12,),
@@ -1202,7 +1202,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2026, 5, 4),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(
@@ -1223,7 +1223,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2026, 9, 1),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(10, 11),
@@ -1271,7 +1271,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2026, 2, 7),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(9,),
@@ -1298,7 +1298,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date='(*)',
         entity_types=(EntityType.INFORMATION_OPERATOR,),
         supports_debit_transactions=True,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(),
@@ -1313,7 +1313,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2026, 8, 12),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(),
             checking=(),
             electronic_or_low_value_deposit=(

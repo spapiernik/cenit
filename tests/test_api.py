@@ -1,3 +1,4 @@
+import doctest
 import sys
 import unittest
 from dataclasses import replace
@@ -13,6 +14,68 @@ import generate_data
 
 
 class ApiTest(unittest.TestCase):
+    def test_public_api_is_available_from_top_level_package(self) -> None:
+        for name in (
+            "show", "to_text", "to_html", "to_svg", "explore",
+            "Column", "Participant", "AccountNumberLengthScope", "EntityType",
+            "AccountNumberLengthVariant", "AccountTypeAndLength",
+            "EntityTypeTotals", "Source", "Totals",
+        ):
+            self.assertIn(name, cenit.__all__)
+            self.assertTrue(hasattr(cenit, name))
+
+    def test_column_enum_is_minimal(self) -> None:
+        self.assertEqual(
+            tuple(cenit.Column),
+            (
+                cenit.Column.ROW_NUMBER,
+                cenit.Column.NAME,
+                cenit.Column.CODE,
+                cenit.Column.OPERATION_START_DATE,
+                cenit.Column.ENTITY_TYPE,
+                cenit.Column.SUPPORTS_DEBIT_TRANSACTIONS,
+                cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+            ),
+        )
+        self.assertEqual(
+            tuple(cenit.Column.AccountTypeAndLength),
+            (
+                cenit.Column.AccountTypeAndLength.SAVINGS,
+                cenit.Column.AccountTypeAndLength.CHECKING,
+                cenit.Column.AccountTypeAndLength.ELECTRONIC_OR_LOW_VALUE_DEPOSIT,
+                cenit.Column.AccountTypeAndLength.ELECTRONIC_OR_LOW_VALUE_DEPOSIT_NAME,
+            ),
+        )
+        for name in (
+            "ENTITY_TYPES", "SAVINGS", "CHECKING", "BANK", "FINANCIAL_COOPERATIVE",
+            "FINANCIAL_CORPORATION", "FINANCING_COMPANY", "GOVERNMENT_ENTITY",
+            "INFORMATION_OPERATOR", "SEDPE", "PARTICIPANTS", "FOOTNOTES",
+            "AccountTypesAndLengths",
+        ):
+            self.assertFalse(hasattr(cenit.Column, name))
+
+    def test_account_length_data_is_singular(self) -> None:
+        participant = cenit.get_by_code("1013")
+        self.assertIsInstance(
+            participant.account_type_and_length, cenit.AccountTypeAndLength
+        )
+        self.assertFalse(hasattr(participant, "account_types_and_lengths"))
+        self.assertFalse(hasattr(cenit, "AccountTypesAndLengths"))
+
+    def test_docstring_examples(self) -> None:
+        import cenit._types
+        import cenit.view
+
+        failed = attempted = 0
+        for module in (cenit, cenit._types, cenit.view):
+            module_failed, module_attempted = doctest.testmod(
+                module, optionflags=doctest.ELLIPSIS
+            )
+            failed += module_failed
+            attempted += module_attempted
+        self.assertGreater(attempted, 0)
+        self.assertEqual(failed, 0)
+
     def test_get_accepts_strings_and_integers(self) -> None:
         self.assertEqual(cenit.get_by_code("1059").name, "BANCAMÍA")
         self.assertEqual(cenit.get_by_code(1059).code, "1059")
@@ -59,7 +122,7 @@ class ApiTest(unittest.TestCase):
 
     def test_special_collection_agreement_variants(self) -> None:
         bbva = cenit.get_by_code("1013")
-        savings = bbva.account_types_and_lengths.savings
+        savings = bbva.account_type_and_length.savings
         self.assertEqual(len(savings), 2)
         self.assertEqual(savings[0].lengths, (5, 7, 13))
         self.assertEqual(savings[0].footnote_markers, ("**",))
@@ -69,18 +132,21 @@ class ApiTest(unittest.TestCase):
         )
         self.assertEqual(savings[1].lengths, (9, 10, 12, 14, 16))
         self.assertEqual(savings[1].scope, cenit.AccountNumberLengthScope.STANDARD)
+        self.assertEqual(str(savings[0]), "(5, 7, 13)**")
+        self.assertEqual(str(savings[1]), "9, 10, 12, 14, 16")
 
-        checking = bbva.account_types_and_lengths.checking
+        checking = bbva.account_type_and_length.checking
         self.assertEqual(checking[0].lengths, (5, 7))
         self.assertEqual(checking[0].footnote_markers, ("**",))
         self.assertIn("(**)", bbva.footnotes)
 
     def test_includes_leading_zeros_variant(self) -> None:
         lulo = cenit.get_by_code("1070")
-        variants = lulo.account_types_and_lengths.savings
+        variants = lulo.account_type_and_length.savings
         self.assertEqual(len(variants), 1)
         self.assertEqual(variants[0].lengths, (12,))
         self.assertEqual(variants[0].footnote_markers, ("***",))
+        self.assertEqual(str(variants[0]), "12***")
         self.assertEqual(
             variants[0].scope, cenit.AccountNumberLengthScope.INCLUDES_LEADING_ZEROS
         )
@@ -88,7 +154,7 @@ class ApiTest(unittest.TestCase):
 
     def test_electronic_deposit_not_enabled_variant(self) -> None:
         bancamia = cenit.get_by_code("1059")
-        variants = bancamia.account_types_and_lengths.electronic_or_low_value_deposit
+        variants = bancamia.account_type_and_length.electronic_or_low_value_deposit
         self.assertEqual(len(variants), 1)
         self.assertEqual(variants[0].lengths, ())
         self.assertEqual(variants[0].footnote_markers, ("****",))
@@ -96,12 +162,13 @@ class ApiTest(unittest.TestCase):
             variants[0].scope,
             cenit.AccountNumberLengthScope.ELECTRONIC_DEPOSIT_NOT_ENABLED_IN_CENIT,
         )
+        self.assertEqual(str(variants[0]), "(****)")
         self.assertIn("(****)", bancamia.footnotes)
 
     def test_electronic_deposit_name_is_nested(self) -> None:
         aval = cenit.get_by_name("aval")
         self.assertEqual(
-            aval.account_types_and_lengths.electronic_or_low_value_deposit_name,
+            aval.account_type_and_length.electronic_or_low_value_deposit_name,
             "DALE",
         )
         self.assertFalse(hasattr(aval, "electronic_or_low_value_deposit_name"))
@@ -131,19 +198,32 @@ class ApiTest(unittest.TestCase):
         self.assertIn(cenit.EntityType.BANK, record.entity_types)
         self.assertIn(cenit.EntityType.INFORMATION_OPERATOR, record.entity_types)
 
-    def test_list_helpers(self) -> None:
-        self.assertEqual(len(cenit.list_participants_by_entity_type("bank")), 27)
-        self.assertEqual(len(cenit.list_debit_capable_participants()), 38)
-        with self.assertRaises(ValueError):
-            cenit.list_participants_by_entity_type("unknown")
+    def test_filter_with_all_records(self) -> None:
+        banks = [
+            record
+            for record in cenit.all_records()
+            if cenit.EntityType.BANK in record.entity_types
+        ]
+        debit_capable = [
+            record for record in cenit.all_records() if record.supports_debit_transactions
+        ]
+        self.assertEqual(len(banks), 27)
+        self.assertEqual(len(debit_capable), 38)
+        self.assertFalse(hasattr(cenit, "list_participants_by_entity_type"))
+        self.assertFalse(hasattr(cenit, "list_debit_capable_participants"))
 
     def test_sedpe_spelling_is_canonicalized(self) -> None:
         self.assertEqual(cenit.EntityType.SEDPE.value, "sedpe")
         self.assertIs(cenit.EntityType("seped"), cenit.EntityType.SEDPE)
+        self.assertIs(cenit.EntityType("SEDPE"), cenit.EntityType.SEDPE)
         self.assertEqual(cenit.totals().entity_types.sedpe, 1)
-        self.assertEqual(len(cenit.list_participants_by_entity_type("sedpe")), 1)
-        self.assertEqual(len(cenit.list_participants_by_entity_type("seped")), 1)
-        self.assertEqual(len(cenit.list_participants_by_entity_type("SEDPE")), 1)
+        self.assertEqual(
+            sum(
+                cenit.EntityType.SEDPE in record.entity_types
+                for record in cenit.all_records()
+            ),
+            1,
+        )
         self.assertEqual(
             generate_data.canonicalize_entity_type_key("seped"),
             "sedpe",
@@ -159,14 +239,23 @@ class ApiTest(unittest.TestCase):
             .splitlines()
         )
         expected = next(line for line in lines[1:] if ",1013," in line)
-        self.assertEqual(cenit.get_by_code("1013").csv(), expected)
+        self.assertEqual(cenit.get_by_code("1013").csv, expected)
 
         missing = replace(cenit.get_by_code("1013"), code="9999")
         with self.assertRaises(LookupError):
-            missing.csv()
+            _ = missing.csv
 
     def test_footnotes_totals_and_metadata(self) -> None:
         self.assertEqual(cenit.footnotes()["(**)"], "Used for special collection agreements")
+        self.assertEqual(
+            cenit.footnotes("es")["(*)"],
+            "Vinculación antes de mayo de 2025",
+        )
+        self.assertEqual(cenit.footnotes("spa"), cenit.footnotes("es"))
+        with self.assertRaises(ValueError):
+            cenit.footnotes("fr")
+        with self.assertRaises(TypeError):
+            cenit.footnotes("es")["(*)"] = "changed"
         self.assertEqual(cenit.totals().participants, len(cenit.all_records()))
         self.assertEqual(cenit.totals().entity_types.bank, 27)
         self.assertEqual(cenit.EntityType.BANK.value, "bank")

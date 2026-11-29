@@ -1,16 +1,23 @@
 import asyncio
-import tempfile
+import inspect
 import unittest
-from pathlib import Path
+from io import StringIO
+from unittest.mock import patch
 
 import cenit
 import cenit.view
 from cenit._tui import CenitExplorer
+from cenit.view import FOOTNOTE_DEFINITIONS, _Config
+from rich.console import Console
 from rich.style import Style
 
 
+def render_text(value: object, **options: object) -> str:
+    return cenit.to_text(value, **options)
+
+
 def header_line(text: str) -> str:
-    return next(line for line in text.splitlines() if "│" in line and "Participant" in line)
+    return next(line for line in text.splitlines() if "│" in line)
 
 
 def header_block(text: str) -> str:
@@ -25,8 +32,115 @@ def header_block(text: str) -> str:
 
 
 class ViewTest(unittest.TestCase):
+    def test_view_public_api(self) -> None:
+        self.assertEqual(
+            cenit.view.__all__,
+            ["show", "to_text", "to_html", "to_svg", "explore"],
+        )
+        for name in cenit.view.__all__:
+            self.assertIs(getattr(cenit, name), getattr(cenit.view, name))
+
+    def test_export_accepts_column_enum(self) -> None:
+        text = cenit.to_text(
+            cenit.get_by_code("1013"),
+            columns=(cenit.Column.NAME, cenit.Column.CODE),
+            notes=False,
+        )
+        self.assertIn("BANCO BBVA", text)
+        self.assertIn("1013", text)
+        self.assertNotIn("Operation Start", text)
+
+    def test_account_type_and_length_expands_to_nested_columns(self) -> None:
+        record = cenit.get_by_code("1013")
+        grouped = cenit.to_text(
+            record,
+            columns=(
+                cenit.Column.NAME,
+                cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+            ),
+            notes=False,
+            width=400,
+        )
+        explicit = cenit.to_text(
+            record,
+            columns=(
+                cenit.Column.NAME,
+                cenit.Column.AccountTypeAndLength.SAVINGS,
+                cenit.Column.AccountTypeAndLength.CHECKING,
+                cenit.Column.AccountTypeAndLength.ELECTRONIC_OR_LOW_VALUE_DEPOSIT,
+                cenit.Column.AccountTypeAndLength.ELECTRONIC_OR_LOW_VALUE_DEPOSIT_NAME,
+            ),
+            notes=False,
+            width=400,
+        )
+        self.assertEqual(grouped, explicit)
+        self.assertIn("DINERO MOVIL", grouped)
+        header = header_block(grouped)
+        self.assertIn("Savings Account", header)
+        self.assertIn("Checking Account", header)
+
+    def test_nested_account_column_is_accepted(self) -> None:
+        record = cenit.get_by_code("1013")
+        nested = cenit.to_text(
+            record,
+            columns=(
+                cenit.Column.NAME,
+                cenit.Column.AccountTypeAndLength.SAVINGS,
+            ),
+            notes=False,
+        )
+        raw = cenit.to_text(record, columns=("name", "savings"), notes=False)
+        self.assertEqual(nested, raw)
+        self.assertNotIn("Checking Account", nested)
+
+    def test_grouped_header_appears_with_one_account_column(self) -> None:
+        text = cenit.to_text(
+            cenit.get_by_code("1013"),
+            columns=(
+                cenit.Column.NAME,
+                cenit.Column.AccountTypeAndLength.SAVINGS,
+            ),
+            groups=True,
+            notes=False,
+            width=400,
+        )
+        header = header_block(text)
+        self.assertIn("Account Type and Length", header)
+        self.assertNotIn("Savings Account", header)
+
+    def test_single_participant_uses_rich_repr_when_printed(self) -> None:
+        output = StringIO()
+        Console(file=output, width=120).print(cenit.get_by_code("1013"))
+        text = output.getvalue()
+        self.assertIn("Participant(", text)
+        self.assertNotIn("╭", text)
+
+    def test_public_functions_have_explicit_signatures(self) -> None:
+        renderers = (cenit.show, cenit.to_text, cenit.to_html, cenit.to_svg)
+        for function in (*renderers, cenit.explore):
+            parameters = inspect.signature(function).parameters
+            self.assertIn("lang", parameters)
+            self.assertIn("columns", parameters)
+            self.assertNotIn("mode", parameters)
+            self.assertNotIn("drop", parameters)
+            self.assertNotIn("keep", parameters)
+            self.assertNotIn("rows", parameters)
+            self.assertNotIn("rules", parameters)
+            self.assertNotIn(
+                inspect.Parameter.VAR_KEYWORD,
+                {parameter.kind for parameter in parameters.values()},
+            )
+        for function in renderers:
+            self.assertIn("headers", inspect.signature(function).parameters)
+
+    def test_explore_delegates_to_run_explorer(self) -> None:
+        with patch("cenit._tui.run_explorer") as run_explorer:
+            result = cenit.explore(cenit.get_by_code("1013"), width=160)
+        self.assertIsNone(result)
+        run_explorer.assert_called_once()
+
     def test_record_render_includes_default_columns(self) -> None:
-        text = cenit.view.to_text(cenit.get_by_code("1013"), width=400)
+        text = render_text(cenit.get_by_code("1013"), width=400)
         header = header_block(text)
         self.assertIn("Participant", text)
         self.assertIn("BANCO BBVA", text)
@@ -34,15 +148,15 @@ class ViewTest(unittest.TestCase):
         self.assertIn("CENIT Compensation Code", header)
         self.assertIn("Operation Start", header)
         self.assertIn("Applies Debit Transactions", header)
-        self.assertNotIn("Footnotes", header)
         self.assertIn("Linked before May 2025", text)
 
-    def test_spanish_labels(self) -> None:
-        text = cenit.view.to_text(cenit.get_by_code("1013"), language="es", width=400)
-        self.assertIn("Participante", header_block(text))
-        self.assertIn("Código de Compensación CENIT", text)
-        self.assertIn("Inicio de Operación", text)
-        self.assertIn("Aplica Transacciones Débito", text)
+    def test_spanish_rendering(self) -> None:
+        text = render_text(cenit.get_by_code("1013"), lang="es", width=400)
+        header = header_block(text)
+        self.assertIn("Participante", header)
+        self.assertIn("Código de Compensación CENIT", header)
+        self.assertIn("Inicio de Operación", header)
+        self.assertIn("Aplica Transacciones Débito", header)
         self.assertIn("Vinculación antes de mayo de 2025", text)
         row = next(line for line in text.splitlines() if "BANCO BBVA" in line)
         self.assertIn("Banco, Operador de Información", row)
@@ -51,86 +165,70 @@ class ViewTest(unittest.TestCase):
         records = cenit.all_records()
         true_record = next(record for record in records if record.supports_debit_transactions)
         false_record = next(record for record in records if not record.supports_debit_transactions)
-        text = cenit.view.to_text(
+        text = render_text(
             [true_record, false_record],
             columns=("name", "supports_debit_transactions"),
-            show_footnotes=False,
+            notes=False,
             width=200,
         )
-        self.assertIn("yes", text)
-        self.assertIn("no", text)
+        self.assertIn("SI", text)
+        self.assertIn("NO", text)
+        self.assertNotIn("yes", text)
+        self.assertNotIn("sí", text)
 
     def test_row_stripes_use_backgrounds_only(self) -> None:
-        view = cenit.view.View(width=200)
-        table = view._rich_table(view.sections(cenit.get_by_code("1013"))[0])
+        view = _Config(width=200)
+        table = view._rich_table(view._sections(cenit.get_by_code("1013"))[0])
         styles = [Style.parse(item) for item in table.row_styles]
         self.assertTrue(styles)
         self.assertTrue(all(style.color is None for style in styles))
         self.assertTrue(all(style.bgcolor is not None for style in styles))
 
     def test_operation_start_uses_note_when_no_date(self) -> None:
-        text = cenit.view.to_text(
-            cenit.get_by_code("1013"), show_footnotes=False, width=200
+        text = render_text(
+            cenit.get_by_code("1013"), notes=False, width=200
         )
         row = next(line for line in text.splitlines() if "BANCO BBVA" in line)
         self.assertIn("(*)", row)
-        self.assertNotIn("Operation Start Note", header_line(text))
+        self.assertNotIn("Operation Start Note", text)
 
     def test_language_aliases(self) -> None:
-        self.assertEqual(cenit.view.View(language="spa").language, "es")
-        self.assertEqual(cenit.view.View(language="ENG").language, "en")
-        self.assertEqual(
-            cenit.footnote_definitions("spa")["(*)"],
+        self.assertEqual(_Config(lang="spa").lang, "es")
+        self.assertEqual(_Config(lang="ENG").lang, "en")
+        self.assertIn(
             "Vinculación antes de mayo de 2025",
+            render_text(cenit.get_by_code("1013"), lang="spa"),
         )
         with self.assertRaises(ValueError):
-            cenit.view.View(language="fr")
+            _Config(lang="fr")
 
-    def test_columns_exclude_and_header_toggle(self) -> None:
+    def test_columns_select_data_and_headers(self) -> None:
         record = cenit.get_by_code("1013")
-        selected = cenit.view.to_text(
+        selected = render_text(
             record,
             columns=("name", "code"),
+            notes=False,
             width=200,
         )
-        self.assertIn("CENIT Compensation Code", header_line(selected))
-        self.assertNotIn("Footnotes", header_line(selected))
+        header = header_block(selected)
+        self.assertIn("BANCO BBVA", selected)
+        self.assertIn("1013", selected)
+        self.assertIn("CENIT Compensation Code", header)
+        self.assertNotIn("Operation Start", selected)
 
-        hidden = cenit.view.to_text(
+        without_headers = render_text(
             record,
             columns=("name", "code"),
-            show_columns=False,
+            headers=False,
+            notes=False,
             width=200,
         )
-        self.assertNotIn("CENIT Compensation Code", hidden)
-        self.assertIn("1013", hidden)
-
-    def test_keep_excluded_columns(self) -> None:
-        text = cenit.view.to_text(
-            cenit.get_by_code("1013"),
-            columns=("name", "footnotes"),
-            exclude=("footnotes",),
-            keep_excluded_columns=True,
-            show_footnotes=False,
-            width=200,
-        )
-        self.assertIn("Footnotes", header_line(text))
-
-    def test_row_columns_override(self) -> None:
-        records = [cenit.get_by_code("1013"), cenit.get_by_code("1070")]
-        text = cenit.view.to_text(
-            records,
-            columns=("name",),
-            row_columns={1: ("code",)},
-            show_footnotes=False,
-            width=200,
-        )
-        self.assertIn("BANCO BBVA", text)
-        row = next(line for line in text.splitlines() if "1070" in line)
-        self.assertNotIn("BANCO BBVA", row)
+        self.assertNotIn("CENIT Compensation Code", without_headers)
+        self.assertIn("1013", without_headers)
 
     def test_nested_dataclasses_expand_into_columns(self) -> None:
-        text = cenit.view.to_text(cenit.totals(), width=200)
+        text = render_text(cenit.totals(), notes=False, width=200)
+        header = header_block(text)
         self.assertNotIn("EntityTypeTotals(", text)
         for label in (
             "Banks",
@@ -141,10 +239,10 @@ class ViewTest(unittest.TestCase):
             "Information Operator",
             "SEDPE",
         ):
-            self.assertIn(label, text)
+            self.assertIn(label, header)
 
     def test_account_subcolumns(self) -> None:
-        text = cenit.view.to_text(cenit.get_by_code("1013"), language="es", width=400)
+        text = render_text(cenit.get_by_code("1013"), lang="es", width=400)
         header = header_block(text)
         for label in (
             "Cuenta de Ahorros",
@@ -154,58 +252,161 @@ class ViewTest(unittest.TestCase):
         ):
             self.assertIn(label, header)
         row = next(line for line in text.splitlines() if "BANCO BBVA" in line)
-        self.assertIn("5, 7, 13", row)
+        self.assertIn("(5, 7, 13)**, 9, 10, 12, 14, 16", row)
+        self.assertIn("(5, 7)**", row)
         self.assertIn("DINERO MOVIL", row)
 
+    def test_account_lengths_have_no_inline_footnote_explanations(self) -> None:
+        for language in ("en", "es"):
+            text = render_text(
+                [
+                    cenit.get_by_code("1013"),
+                    cenit.get_by_code("1070"),
+                    cenit.get_by_code("1059"),
+                ],
+                lang=language,
+                notes=False,
+                width=400,
+            )
+            for explanation in (
+                "convenio especial de recaudo",
+                "special collection agreement",
+                "incluye ceros iniciales",
+                "includes leading zeros",
+                "no habilitado en CENIT",
+                "not enabled in CENIT",
+            ):
+                self.assertNotIn(explanation, text)
+            self.assertIn("12***", text)
+            self.assertIn("(****)", text)
+
+    def test_empty_account_lengths_can_render_as_na(self) -> None:
+        record = cenit.get_by_code("1084")
+        columns = (
+            "name",
+            "savings",
+            "checking",
+            "electronic_or_low_value_deposit",
+            "electronic_or_low_value_deposit_name",
+        )
+        plain = render_text(
+            record, columns=columns, notes=False, width=300
+        )
+        self.assertNotIn("N/A", plain)
+        marked = render_text(
+            record,
+            columns=columns,
+            na=True,
+            notes=False,
+            width=300,
+        )
+        row = next(line for line in marked.splitlines() if "APORTES EN LÍNEA" in line)
+        self.assertEqual(row.count("N/A"), 3)
+
+    def test_groups_require_headers(self) -> None:
+        record = cenit.get_by_code("1013")
+        hidden = render_text(
+            record, headers=False, lang="es", notes=False, width=400
+        )
+        hidden_grouped = render_text(
+            record,
+            headers=False,
+            groups=True,
+            lang="es",
+            notes=False,
+            width=400,
+        )
+        self.assertEqual(hidden, hidden_grouped)
+
+        shown = render_text(
+            record, groups=True, lang="es", notes=False, width=400
+        )
+        self.assertIn("Tipo de Cuenta y Longitud", header_block(shown))
+
+    def test_grouped_entity_types_stay_in_one_column(self) -> None:
+        text = render_text(
+            cenit.get_by_code("1013"),
+            lang="es",
+            groups=True,
+            notes=False,
+            width=400,
+        )
+        row = next(line for line in text.splitlines() if "BANCO BBVA" in line)
+        self.assertIn("Banco, Operador de Información", row)
+        self.assertNotIn("Cooperativa Financiera", text)
+
+    def test_rule_option_is_removed(self) -> None:
+        record = cenit.get_by_code("1013")
+        with self.assertRaises(TypeError):
+            render_text(record, rules=False)
+        self.assertIn("headers", inspect.signature(cenit.to_text).parameters)
+
+    def test_grouped_totals_are_flat(self) -> None:
+        plain = render_text(cenit.totals(), notes=False, width=400)
+        grouped = render_text(
+            cenit.totals(), groups=True, notes=False, width=400
+        )
+        self.assertEqual(plain, grouped)
+        self.assertIn("Banks", header_block(grouped))
+        self.assertIn("50", grouped)
+
+    def test_cells_fill_row_background(self) -> None:
+        config = _Config(notes=False, width=200)
+        segments = list(Console(width=200).render(config.render(cenit.get_by_code("1013"))))
+        padded = [
+            segment
+            for segment in segments
+            if segment.text and not segment.text.strip() and segment.style and segment.style.bgcolor
+        ]
+        self.assertTrue(padded)
+
     def test_footnotes_are_ordered(self) -> None:
-        text = cenit.view.to_text(cenit.all_records(), width=400)
+        text = render_text(cenit.all_records(), width=400)
         block = text.split("Footnotes", 1)[1]
-        definitions = cenit.footnote_definitions()
+        definitions = FOOTNOTE_DEFINITIONS["en"]
         positions = [block.index(definition) for definition in definitions.values()]
         self.assertEqual(positions, sorted(positions))
 
     def test_textual_explorer_builds_tables(self) -> None:
         async def check() -> None:
             app = CenitExplorer(
-                cenit.view.View(width=160), [cenit.get_by_code("1013"), cenit.totals()]
+                _Config(width=160), [cenit.get_by_code("1013"), cenit.totals()]
             )
             async with app.run_test():
                 self.assertEqual(len(list(app.query("DataTable"))), 2)
 
         asyncio.run(check())
 
-    def test_mixed_collections_have_separators(self) -> None:
-        text = cenit.view.to_text(
+    def test_mixed_collections_have_no_rule_separators(self) -> None:
+        text = render_text(
             [cenit.get_by_code("1013"), cenit.totals()],
             width=200,
         )
         self.assertIn("Participant", text)
         self.assertIn("Totals", text)
-        self.assertIn("─", text)
+        self.assertFalse(
+            any(set(line.strip()) == {"─"} for line in text.splitlines())
+        )
 
     def test_nested_collections(self) -> None:
         record = cenit.get_by_code("1013")
-        text = cenit.view.to_text([record, [record, cenit.totals()]], width=200)
+        text = render_text([record, [record, cenit.totals()]], width=200)
         self.assertEqual(text.count("BANCO BBVA"), 2)
         self.assertIn("Totals", text)
 
     def test_cells_and_matrices(self) -> None:
-        self.assertIn("7", cenit.view.to_text([7, 8], width=80))
-        matrix = cenit.view.to_text([[1, 2], [3, 4]], width=80)
+        self.assertIn("7", render_text([7, 8], width=80))
+        matrix = render_text([[1, 2], [3, 4]], width=80)
         self.assertIn("1", matrix)
         self.assertIn("4", matrix)
 
-    def test_exports_and_save(self) -> None:
+    def test_export_functions(self) -> None:
         record = cenit.get_by_code("1013")
-        html = cenit.view.to_html(record, width=200)
+        html = cenit.to_html(record, width=200)
         self.assertIn("<html", html)
         self.assertIn("BANCO BBVA", html)
-        self.assertIn("<svg", cenit.view.to_svg(record))
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp) / "record.html"
-            returned = cenit.view.save(record, target, width=200)
-            self.assertEqual(returned, target)
-            self.assertIn("<html", target.read_text(encoding="utf-8"))
+        svg = cenit.to_svg(record)
+        self.assertIn("<svg", svg)
 
 
 if __name__ == "__main__":

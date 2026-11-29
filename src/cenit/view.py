@@ -1,19 +1,22 @@
-"""Rich rendering helpers and the Textual explorer for CENIT values."""
+"""Rendering implementation behind ``cenit.show`` and the ``to_*`` helpers.
+
+Use the top-level functions; importing this module is not needed.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, fields, is_dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import date
 from enum import Enum
 from io import StringIO
-from pathlib import Path
 from typing import Any, Literal
 
 from rich import box
-from rich.console import Console, Group, RenderableType
+from rich.console import Console, ConsoleOptions, Group, RenderableType, RenderResult
 from rich.panel import Panel
-from rich.rule import Rule
+from rich.segment import Segment
+from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
@@ -21,7 +24,8 @@ from ._types import (
     AccountNumberLengthScope,
     AccountNumberLengthVariant,
     AccountType,
-    AccountTypesAndLengths,
+    AccountTypeAndLength,
+    Column,
     EntityType,
     EntityTypeTotals,
     Participant,
@@ -29,6 +33,7 @@ from ._types import (
 )
 
 Language = Literal["en", "es", "eng", "spa"]
+ColumnKey = str | Column | Column.AccountTypeAndLength
 
 LANGUAGE_ALIASES = {"en": "en", "eng": "en", "es": "es", "spa": "es"}
 
@@ -40,7 +45,7 @@ LABELS: dict[str, dict[str, str]] = {
         "operation_start_date": "Operation Start",
         "entity_types": "Entity Type",
         "supports_debit_transactions": "Applies Debit Transactions",
-        "account_types_and_lengths": "Account Type and Length",
+        "account_type_and_length": "Account Type and Length",
         "electronic_or_low_value_deposit_name": "Electronic or Low Value Deposit Name",
         "footnotes": "Footnotes",
         "participants": "Participants",
@@ -70,7 +75,7 @@ LABELS: dict[str, dict[str, str]] = {
         "operation_start_date": "Inicio de Operación",
         "entity_types": "Tipo de Entidad",
         "supports_debit_transactions": "Aplica Transacciones Débito",
-        "account_types_and_lengths": "Tipo de Cuenta y Longitud",
+        "account_type_and_length": "Tipo de Cuenta y Longitud",
         "electronic_or_low_value_deposit_name": "Nombre del Depósito Electrónico o de Bajo Monto",
         "footnotes": "Notas",
         "participants": "Participantes",
@@ -173,85 +178,304 @@ COLUMN_STYLES: dict[str, str] = {
 
 DEFAULT_COLUMNS: dict[type, tuple[str, ...]] = {
     Participant: (
-        "row_number",
-        "name",
-        "code",
-        "operation_start_date",
-        "entity_types",
-        "supports_debit_transactions",
-        "savings",
-        "checking",
-        "electronic_or_low_value_deposit",
-        "electronic_or_low_value_deposit_name",
+        Column.ROW_NUMBER.value,
+        Column.NAME.value,
+        Column.CODE.value,
+        Column.OPERATION_START_DATE.value,
+        Column.ENTITY_TYPE.value,
+        Column.SUPPORTS_DEBIT_TRANSACTIONS.value,
+        *(item.value for item in Column.AccountTypeAndLength),
     ),
     Totals: ("participants", *(item.value for item in EntityType)),
     EntityTypeTotals: tuple(item.value for item in EntityType),
-    AccountTypesAndLengths: (
-        "savings",
-        "checking",
-        "electronic_or_low_value_deposit",
-        "electronic_or_low_value_deposit_name",
+    AccountTypeAndLength: tuple(
+        item.value for item in Column.AccountTypeAndLength
     ),
     AccountNumberLengthVariant: ("lengths", "footnote_markers", "scope"),
 }
 
-EXPORT_FORMATS = {".txt": "text", ".html": "html", ".svg": "svg"}
+ACCOUNT_COLUMN_KEYS = tuple(
+    item.value for item in Column.AccountTypeAndLength
+)
 
+ACCOUNT_LENGTH_COLUMNS = ACCOUNT_COLUMN_KEYS[:-1]
+
+NA_TEXT = "N/A"
 
 @dataclass(frozen=True)
 class _TableSection:
     title: str
     columns: tuple[tuple[str, str], ...]
     rows: tuple[tuple[str, ...], ...]
+    groups: tuple[tuple[str, int, int, bool], ...] = ()
+
+
+class _GroupedTable:
+    def __init__(
+        self,
+        *,
+        title: str,
+        labels: tuple[str, ...],
+        rows: tuple[tuple[str, ...], ...],
+        groups: tuple[tuple[str, int, int, bool], ...],
+        styles: tuple[str, ...],
+        show_header: bool,
+        show_lines: bool,
+        header_style: str,
+        title_style: str,
+        border_style: str,
+        row_styles: tuple[str, ...],
+        width: int | None,
+    ) -> None:
+        self.title = title
+        self.labels = labels
+        self.rows = rows
+        self.groups = groups
+        self.styles = styles
+        self.show_header = show_header
+        self.show_lines = show_lines
+        self.header_style = header_style
+        self.title_style = title_style
+        self.border_style = border_style
+        self.row_styles = row_styles
+        self.width = width
+
+    def __rich_console__(self, console: Console, options: ConsoleOptions) -> RenderResult:
+        chosen_box = box.ROUNDED.substitute(options)
+        border_style = console.get_style(self.border_style)
+        header_style = console.get_style(self.header_style)
+        widths = self._column_widths(console, options)
+        group_widths = tuple(
+            sum(widths[start:end]) + end - start - 1
+            for _, start, end, _ in self.groups
+        )
+        top = (
+            chosen_box.top_left,
+            chosen_box.top,
+            chosen_box.top_divider,
+            chosen_box.top_right,
+        )
+        divider = (
+            chosen_box.head_row_left,
+            chosen_box.head_row_horizontal,
+            chosen_box.head_row_cross,
+            chosen_box.head_row_right,
+        )
+        bottom = (
+            chosen_box.bottom_left,
+            chosen_box.bottom,
+            chosen_box.bottom_divider,
+            chosen_box.bottom_right,
+        )
+        lines: list[list[Segment]] = []
+        if self.title:
+            total = sum(widths) + len(widths) + 1
+            lines.extend(
+                console.render_lines(
+                    Text(self.title, style=self.title_style),
+                    options.update(width=total, justify="center"),
+                )
+            )
+        lines.append(self._border(group_widths, top, border_style))
+        if self.show_header:
+            spans = tuple(
+                (label, start, end)
+                for label, start, end, parent in self.groups
+                if parent
+            )
+            if spans:
+                group_labels = tuple(
+                    label if parent else self.labels[start]
+                    for label, start, _, parent in self.groups
+                )
+                lines.extend(
+                    self._row(
+                        [
+                            self._cell(console, options, label, width, header_style, "center")
+                            for label, width in zip(group_labels, group_widths)
+                        ],
+                        group_widths,
+                        chosen_box.head_vertical,
+                        border_style,
+                        align="bottom",
+                        fill_style=header_style,
+                    )
+                )
+                lines.append(self._border(group_widths, divider, border_style))
+                leaf_labels = tuple(
+                    label
+                    if any(start <= index < end for _, start, end in spans)
+                    else ""
+                    for index, label in enumerate(self.labels)
+                )
+            else:
+                leaf_labels = self.labels
+            lines.extend(
+                self._row(
+                    [
+                        self._cell(console, options, label, width, header_style, "center")
+                        for label, width in zip(leaf_labels, widths)
+                    ],
+                    widths,
+                    chosen_box.head_vertical,
+                    border_style,
+                    align="bottom",
+                    fill_style=header_style,
+                )
+            )
+            lines.append(self._border(widths, divider, border_style))
+        for index, row in enumerate(self.rows):
+            row_style = (
+                console.get_style(self.row_styles[index % len(self.row_styles)])
+                if self.row_styles
+                else console.get_style("")
+            )
+            cells = [
+                self._cell(
+                    console,
+                    options,
+                    value,
+                    width,
+                    console.get_style(self.styles[column]) + row_style,
+                )
+                for column, (value, width) in enumerate(zip(row, widths))
+            ]
+            lines.extend(
+                self._row(
+                    cells,
+                    widths,
+                    chosen_box.mid_vertical,
+                    border_style,
+                    fill_style=row_style,
+                )
+            )
+            if self.show_lines and index < len(self.rows) - 1:
+                lines.append(self._border(widths, divider, border_style))
+        lines.append(self._border(widths, bottom, border_style))
+        for line in lines:
+            yield from line
+            yield Segment.line()
+
+    def _column_widths(self, console: Console, options: ConsoleOptions) -> tuple[int, ...]:
+        probe = Table(
+            box=box.ROUNDED,
+            show_header=self.show_header,
+            pad_edge=True,
+            expand=False,
+        )
+        for label, style in zip(self.labels, self.styles):
+            probe.add_column(Text(label), style=style, overflow="fold", vertical="middle")
+        for row in self.rows:
+            probe.add_row(*row)
+        available = options.max_width if self.width is None else min(self.width, options.max_width)
+        available = max(1, available - probe._extra_width)
+        widths = list(probe._calculate_column_widths(console, options.update_width(available)))
+        excess = sum(widths) - available
+        while excess > 0 and len(widths) > 1:
+            largest = max(range(len(widths)), key=widths.__getitem__)
+            if widths[largest] <= 1:
+                break
+            widths[largest] -= 1
+            excess -= 1
+        return tuple(max(1, width) for width in widths)
+
+    @staticmethod
+    def _cell(
+        console: Console,
+        options: Any,
+        value: str,
+        width: int,
+        style: Style,
+        justify: str = "left",
+    ) -> list[Segment]:
+        inner = max(1, width - 2)
+        lines = console.render_lines(
+            Text(value),
+            options.update(width=inner, justify=justify, overflow="fold", highlight=False),
+            style=style,
+        )
+        return [
+            [Segment(" ", style)]
+            + Segment.adjust_line_length(line, inner, style)
+            + [Segment(" ", style)]
+            for line in lines
+        ]
+
+    @staticmethod
+    def _border(
+        widths: Sequence[int], chars: tuple[str, str, str, str], style: Style
+    ) -> list[Segment]:
+        left, fill, cross, right = chars
+        parts = [Segment(left, style)]
+        for index, width in enumerate(widths):
+            parts.append(Segment(fill * width, style))
+            if index < len(widths) - 1:
+                parts.append(Segment(cross, style))
+        parts.append(Segment(right, style))
+        return parts
+
+    @staticmethod
+    def _row(
+        cells: Sequence[Sequence[Segment]],
+        widths: Sequence[int],
+        divider: str,
+        style: Style,
+        align: str = "top",
+        fill_style: Style | None = None,
+    ) -> list[list[Segment]]:
+        fill = style if fill_style is None else fill_style
+        height = max((len(cell) for cell in cells), default=1)
+        result: list[list[Segment]] = []
+        for line_no in range(height):
+            parts = [Segment(divider, style)]
+            for cell, width in zip(cells, widths):
+                index = line_no - (height - len(cell)) if align == "bottom" else line_no
+                parts.extend(cell[index] if 0 <= index < len(cell) else [Segment(" " * width, fill)])
+                parts.append(Segment(divider, style))
+            result.append(parts)
+        return result
 
 
 @dataclass(frozen=True)
-class View:
-    """Configuration for rendering CENIT values as tables."""
+class _Config:
+    """Internal rendering configuration."""
 
-    language: Language = "en"
+    lang: Language = "en"
     columns: tuple[str, ...] | None = None
-    exclude: tuple[str, ...] = ()
-    show_columns: bool = True
-    keep_excluded_columns: bool = False
+    headers: bool = True
+    groups: bool = False
     title: str | None = None
-    separator: bool = True
-    separator_style: str = "dim"
-    show_footnotes: bool = True
-    row_columns: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
+    style: str = "dim"
+    notes: bool = True
+    na: bool = False
     width: int | None = None
 
     def __post_init__(self) -> None:
         try:
-            normalized = LANGUAGE_ALIASES[self.language.lower()]
+            normalized = LANGUAGE_ALIASES[self.lang.lower()]
         except (AttributeError, KeyError) as exc:
-            raise ValueError(f"unsupported language: {self.language}") from exc
-        object.__setattr__(self, "language", normalized)
+            raise ValueError(f"unsupported lang: {self.lang}") from exc
+        object.__setattr__(self, "lang", normalized)
 
     def render(self, value: Any) -> RenderableType:
         """Return a Rich renderable for ``value``."""
-        sections = self.sections(value)
-        footnotes = self.footnote_items(value) if self.show_footnotes else ()
+        sections = self._sections(value)
+        footnotes = self._footnote_items(value) if self.notes else ()
         if not sections and not footnotes:
             return Group()
         renderables: list[RenderableType] = []
-        for index, section in enumerate(sections):
-            if index and self.separator:
-                renderables.append(Rule(style=self.separator_style))
-            renderables.append(self._rich_table(section))
+        for section in sections:
+            if self.headers and self.groups and section.groups:
+                renderables.append(self._grouped_table(section))
+            else:
+                renderables.append(self._rich_table(section))
         if footnotes:
-            if renderables and self.separator:
-                renderables.append(Rule(style=self.separator_style))
             renderables.append(self._footnote_block(footnotes))
         if len(renderables) == 1:
             return renderables[0]
-        result: RenderableType = Group(*renderables)
-        if self.title:
-            return Group(Rule(self.title, style=self.separator_style), result)
-        return result
+        return Group(*renderables)
 
-    def sections(self, value: Any) -> tuple[_TableSection, ...]:
-        """Return normalized table sections for ``value``."""
+    def _sections(self, value: Any) -> tuple[_TableSection, ...]:
         if is_dataclass(value) and not isinstance(value, type):
             return (self._records_section([value], type(value)),)
         if isinstance(value, Mapping):
@@ -268,7 +492,7 @@ class View:
             sections: list[_TableSection] = []
             for kind, group_items, cls in self._group_items(items):
                 if kind == "nested":
-                    sections.extend(self.sections(group_items[0]))
+                    sections.extend(self._sections(group_items[0]))
                 elif kind == "records":
                     sections.append(self._records_section(group_items, cls or type(group_items[0])))
                 elif kind == "mappings":
@@ -280,45 +504,24 @@ class View:
             return (self._enum_section(value),)
         return (self._scalar_section([value]),)
 
-    def display(self, value: Any, *, console: Console | None = None) -> None:
-        """Print ``value`` to a Rich console."""
-        (console or Console(width=self.width)).print(self.render(value))
-
-    def explore(self, value: Any) -> None:
-        """Open ``value`` in the Textual table explorer."""
-        from ._tui import run_explorer
-
-        run_explorer(self, value)
-
-    def footnote_items(self, value: Any) -> tuple[tuple[str, str], ...]:
-        """Return marker and definition pairs found in ``value``."""
-        definitions = FOOTNOTE_DEFINITIONS[self.language]
+    def _footnote_items(self, value: Any) -> tuple[tuple[str, str], ...]:
+        definitions = FOOTNOTE_DEFINITIONS[self.lang]
         markers = sorted(
             self._collect_markers(value, []),
             key=lambda marker: (len(marker), marker),
         )
         return tuple((marker, definitions[marker]) for marker in markers if marker in definitions)
 
-    def to_text(self, value: Any) -> str:
-        """Render ``value`` to plain text."""
-        return self._export(value, "text")
-
-    def to_html(self, value: Any) -> str:
-        """Render ``value`` to standalone HTML."""
-        return self._export(value, "html")
-
-    def to_svg(self, value: Any) -> str:
-        """Render ``value`` to SVG."""
-        return self._export(value, "svg")
-
-    def save(self, value: Any, path: str | Path, *, format: str | None = None) -> Path:
-        """Render ``value`` and write it to ``path``."""
-        target = Path(path)
-        export_format = format or EXPORT_FORMATS.get(target.suffix.lower(), "text")
-        content = self._export(value, export_format)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
-        return target
+    def export(self, value: Any, format: str) -> str:
+        console = Console(record=True, width=self.width, file=StringIO())
+        console.print(self.render(value))
+        if format == "text":
+            return console.export_text()
+        if format == "html":
+            return console.export_html(inline_styles=True)
+        if format == "svg":
+            return console.export_svg(title=self.title or "cenit")
+        raise ValueError(f"unsupported export format: {format}")
 
     def _collect_markers(self, value: Any, found: list[str]) -> list[str]:
         if is_dataclass(value) and not isinstance(value, type):
@@ -345,19 +548,8 @@ class View:
             table.add_row(Text(marker, style="bright_magenta"), definition)
         return Panel(table, title=self._label("footnotes"), border_style="bright_black")
 
-    def _export(self, value: Any, format: str) -> str:
-        console = Console(record=True, width=self.width, file=StringIO())
-        console.print(self.render(value))
-        if format == "text":
-            return console.export_text()
-        if format == "html":
-            return console.export_html(inline_styles=True)
-        if format == "svg":
-            return console.export_svg(title=self.title or "cenit")
-        raise ValueError(f"unsupported export format: {format}")
-
     def _label(self, name: str) -> str:
-        return LABELS[self.language].get(name, name.replace("_", " ").title())
+        return LABELS[self.lang].get(name, name.replace("_", " ").title())
 
     def _format(self, value: Any) -> str:
         if value is None:
@@ -365,17 +557,17 @@ class View:
         if isinstance(value, date):
             return value.isoformat()
         if isinstance(value, bool):
-            return {"en": ("no", "yes"), "es": ("no", "sí")}[self.language][int(bool(value))]
+            return "SI" if value else "NO"
         if isinstance(value, AccountNumberLengthScope):
-            return SCOPE_LABELS[self.language].get(value.value, value.value)
+            return SCOPE_LABELS[self.lang].get(value.value, value.value)
         if isinstance(value, AccountType):
-            return ACCOUNT_TYPE_LABELS[self.language].get(value.value, value.value)
+            return ACCOUNT_TYPE_LABELS[self.lang].get(value.value, value.value)
         if isinstance(value, EntityType):
-            return ENTITY_TYPE_LABELS[self.language].get(value.value, value.value)
+            return ENTITY_TYPE_LABELS[self.lang].get(value.value, value.value)
         if isinstance(value, Enum):
             return str(value.value)
         if isinstance(value, AccountNumberLengthVariant):
-            return self._format_variant(value)
+            return str(value)
         if isinstance(value, Mapping):
             return ", ".join(f"{key}: {self._format(item)}" for key, item in value.items())
         if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
@@ -384,16 +576,8 @@ class View:
             data = self._flatten_record(value)
             return ", ".join(f"{key}={self._format(item)}" for key, item in data.items())
         if isinstance(value, str):
-            return ENTITY_TYPE_LABELS[self.language].get(value, value)
+            return ENTITY_TYPE_LABELS[self.lang].get(value, value)
         return str(value)
-
-    def _format_variant(self, variant: AccountNumberLengthVariant) -> str:
-        parts = [", ".join(str(length) for length in variant.lengths)]
-        if variant.footnote_markers:
-            parts.append(" ".join(variant.footnote_markers))
-        if variant.scope is not AccountNumberLengthScope.STANDARD:
-            parts.append(self._format(variant.scope))
-        return " ".join(part for part in parts if part)
 
     def _flatten_record(self, value: Any) -> dict[str, Any]:
         data: dict[str, Any] = {}
@@ -406,64 +590,65 @@ class View:
                 data[item.name] = child
         return data
 
-    def _columns(self, key: str) -> tuple[str, str]:
-        return key, self._label(key)
-
     def _title_for(self, cls: type, count: int) -> str:
         if self.title and count == 1:
             return self.title
         name = cls.__name__
         return f"{name} ({count})" if count > 1 else name
 
-    def _select(self, base: tuple[str, ...], available: tuple[str, ...], count: int) -> tuple[list[str], list[tuple[str, ...]]]:
-        base = tuple(name for name in base if name in available)
-        specs: list[tuple[str, ...]] = []
-        for index in range(count):
-            override = self.row_columns.get(index)
-            selected = base if override is None else tuple(name for name in override if name in available)
-            specs.append(tuple(name for name in selected if name not in self.exclude))
-        columns: list[str] = []
-        for spec in specs:
-            for name in spec:
-                if name not in columns:
-                    columns.append(name)
-        if self.keep_excluded_columns:
-            for name in base:
-                if name in self.exclude and name not in columns:
-                    columns.append(name)
-        return columns, specs
+    def _column_groups(
+        self, names: Sequence[str]
+    ) -> tuple[tuple[str, int, int, bool], ...]:
+        if not self.groups or not names:
+            return ()
+        keys = tuple(key for key in ACCOUNT_COLUMN_KEYS if key in names)
+        groups: list[tuple[str, int, int, bool]] = []
+        index = 0
+        while index < len(names):
+            if keys and tuple(names[index : index + len(keys)]) == keys:
+                groups.append(
+                    (self._label("account_type_and_length"), index, index + len(keys), True)
+                )
+                index += len(keys)
+            else:
+                groups.append((self._label(names[index]), index, index + 1, False))
+                index += 1
+        return tuple(groups)
 
     def _records_section(self, items: Sequence[Any], cls: type) -> _TableSection:
         records = [self._flatten_record(item) for item in items]
         available = tuple(dict.fromkeys(name for record in records for name in record))
         base = self.columns or DEFAULT_COLUMNS.get(cls, available)
-        column_names, specs = self._select(base, available, len(items))
+        column_names = tuple(name for name in base if name in available)
         rows = tuple(
-            tuple(
-                self._format(record.get(name))
-                if name in spec and name not in self.exclude
-                else ""
-                for name in column_names
-            )
-            for record, spec in zip(records, specs)
+            tuple(self._record_cell(record, name) for name in column_names)
+            for record in records
         )
         return _TableSection(
             self._title_for(cls, len(items)),
-            tuple(self._columns(name) for name in column_names),
+            tuple((name, self._label(name)) for name in column_names),
             rows,
+            self._column_groups(column_names),
         )
+
+    def _record_cell(self, record: Mapping[str, Any], name: str) -> str:
+        formatted = self._format(record.get(name))
+        if self.na and name in ACCOUNT_LENGTH_COLUMNS and not formatted:
+            return NA_TEXT
+        return formatted
 
     def _mappings_section(self, items: Sequence[Mapping[Any, Any]]) -> _TableSection:
         keys = list(dict.fromkeys(key for item in items for key in item))
         if self.columns:
             keys = [key for key in keys if str(key) in self.columns]
-        keys = [key for key in keys if str(key) not in self.exclude]
         rows = tuple(
             (self._label("value"),)
             + tuple(self._format(item.get(key)) if key in item else "" for key in keys)
             for item in items
         )
-        columns = (self._columns("field"),) + tuple(self._columns(str(key)) for key in keys)
+        columns = (("field", self._label("field")),) + tuple(
+            (str(key), self._label(str(key))) for key in keys
+        )
         return _TableSection(self.title or self._label("mapping"), columns, rows)
 
     def _matrix_section(self, rows: Sequence[Sequence[Any]]) -> _TableSection:
@@ -477,7 +662,7 @@ class View:
         )
         return _TableSection(
             self.title or self._label("values"),
-            tuple(self._columns(key) for key in keys),
+            tuple((key, self._label(key)) for key in keys),
             formatted,
         )
 
@@ -488,7 +673,7 @@ class View:
         row = tuple(self._format(item) for item in items[: len(keys)])
         return _TableSection(
             self.title or self._label("values"),
-            tuple(self._columns(key) for key in keys),
+            tuple((key, self._label(key)) for key in keys),
             (row,),
         )
 
@@ -496,7 +681,7 @@ class View:
         key = "scope" if isinstance(value, AccountNumberLengthScope) else "account_type"
         return _TableSection(
             self.title or self._label(key),
-            (self._columns(key),),
+            ((key, self._label(key)),),
             ((self._format(value),),),
         )
 
@@ -521,17 +706,35 @@ class View:
                 groups.append(("scalars", [item], None))
         return groups
 
+    def _grouped_table(self, section: _TableSection) -> _GroupedTable:
+        return _GroupedTable(
+            title=section.title,
+            labels=tuple(label for _, label in section.columns),
+            rows=section.rows,
+            groups=section.groups,
+            styles=tuple(
+                COLUMN_STYLES.get(key, "white") for key, _ in section.columns
+            ),
+            show_header=self.headers,
+            show_lines=False,
+            header_style="bold bright_cyan",
+            title_style="bold bright_magenta",
+            border_style="bright_black",
+            row_styles=("on #1b2130", "on #242c3e"),
+            width=self.width,
+        )
+
     def _rich_table(self, section: _TableSection) -> Table:
         table = Table(
             title=section.title,
-            show_header=self.show_columns,
+            show_header=self.headers,
             box=box.ROUNDED,
             style="bright_white",
             border_style="bright_black",
             header_style="bold bright_cyan",
             title_style="bold bright_magenta",
             row_styles=("on #1b2130", "on #242c3e"),
-            show_lines=True,
+            show_lines=False,
             expand=False,
             pad_edge=True,
         )
@@ -547,59 +750,232 @@ class View:
         return table
 
 
-def _resolve(view: View | None, options: dict[str, Any]) -> View:
-    if view is not None:
-        if options:
-            raise TypeError("pass either a View or View options, not both")
-        return view
-    return View(**options)
+__all__ = ["show", "to_text", "to_html", "to_svg", "explore"]
 
 
-def render(value: Any, *, view: View | None = None, **options: Any) -> RenderableType:
-    """Return a Rich renderable for any CENIT value or collection."""
-    return _resolve(view, options).render(value)
+def _column_keys(columns: Iterable[ColumnKey] | None) -> tuple[str, ...] | None:
+    if columns is None:
+        return None
+    keys: list[str] = []
+    for column in columns:
+        value = column.value if isinstance(column, Enum) else str(column)
+        if value == Column.ACCOUNT_TYPE_AND_LENGTH.value:
+            keys.extend(ACCOUNT_COLUMN_KEYS)
+        else:
+            keys.append(value)
+    return tuple(dict.fromkeys(keys))
 
 
-def display(
-    value: Any, *, view: View | None = None, console: Console | None = None, **options: Any
-) -> None:
-    """Print any CENIT value or collection."""
-    config = _resolve(view, options)
-    config.display(value, console=console)
-
-
-def explore(value: Any, *, view: View | None = None, **options: Any) -> None:
-    """Open any CENIT value or collection in the Textual explorer."""
-    _resolve(view, options).explore(value)
-
-
-def footnote_definitions(language: str = "en") -> dict[str, str]:
-    """Return footnote marker definitions in English or Spanish."""
-    return dict(FOOTNOTE_DEFINITIONS[View(language=language).language])
-
-
-def to_text(value: Any, *, view: View | None = None, **options: Any) -> str:
-    """Render any CENIT value or collection to plain text."""
-    return _resolve(view, options).to_text(value)
-
-
-def to_html(value: Any, *, view: View | None = None, **options: Any) -> str:
-    """Render any CENIT value or collection to HTML."""
-    return _resolve(view, options).to_html(value)
-
-
-def to_svg(value: Any, *, view: View | None = None, **options: Any) -> str:
-    """Render any CENIT value or collection to SVG."""
-    return _resolve(view, options).to_svg(value)
-
-
-def save(
-    value: Any,
-    path: str | Path,
+def _config(
     *,
-    view: View | None = None,
-    format: str | None = None,
-    **options: Any,
-) -> Path:
-    """Render any CENIT value or collection and write it to ``path``."""
-    return _resolve(view, options).save(value, path, format=format)
+    lang: Language,
+    columns: Iterable[ColumnKey] | None,
+    headers: bool,
+    groups: bool,
+    title: str | None,
+    style: str,
+    notes: bool,
+    na: bool,
+    width: int | None,
+) -> _Config:
+    return _Config(
+        lang=lang,
+        columns=_column_keys(columns),
+        headers=headers,
+        groups=groups,
+        title=title,
+        style=style,
+        notes=notes,
+        na=na,
+        width=width,
+    )
+
+
+def show(
+    value: Any,
+    *,
+    lang: Language = "en",
+    columns: Iterable[ColumnKey] | None = None,
+    headers: bool = True,
+    groups: bool = False,
+    title: str | None = None,
+    style: str = "dim",
+    notes: bool = True,
+    na: bool = False,
+    width: int | None = None,
+    console: Console | None = None,
+) -> None:
+    """Print a Rich table for a CENIT value.
+
+    ``value`` accepts a participant, totals, a mapping, a sequence or nested
+    values. Sequences become separate sections, each with its own title.
+
+    ``lang`` chooses English or Spanish labels. It accepts ``"en"``, ``"eng"``,
+    ``"es"`` and ``"spa"``. Labels include column headings, boolean values and
+    the footnote panel, but not data values from the source dataset.
+
+    ``columns`` chooses which fields appear and in what order. Pass
+    ``Column`` members or raw key strings. ``Column.ACCOUNT_TYPE_AND_LENGTH``
+    expands to all four account columns. Use members such as
+    ``Column.AccountTypeAndLength.SAVINGS`` to show only one account column.
+
+    ``headers`` shows the column heading row by default. Set it to ``False``
+    for a compact table with data only. ``groups`` places selected account
+    columns under one ``Account Type and Length`` heading when headers are on.
+    ``title`` replaces the title when ``value`` renders as a single section.
+    ``style`` sets the Rich style used for table borders.
+
+    ``notes`` adds the translated footnote panel. ``na`` renders ``N/A`` for
+    empty account-length cells instead of leaving them blank. ``width`` sets
+    the width of the default console. ``console`` supplies a custom Rich
+    console; when given, ``width`` is ignored. Separator rules are never
+    drawn between sections.
+    """
+    config = _config(
+        lang=lang,
+        columns=columns,
+        headers=headers,
+        groups=groups,
+        title=title,
+        style=style,
+        notes=notes,
+        na=na,
+        width=width,
+    )
+    (console or Console(width=width)).print(config.render(value))
+
+
+def to_text(
+    value: Any,
+    *,
+    lang: Language = "en",
+    columns: Iterable[ColumnKey] | None = None,
+    headers: bool = True,
+    groups: bool = False,
+    title: str | None = None,
+    style: str = "dim",
+    notes: bool = True,
+    na: bool = False,
+    width: int | None = None,
+) -> str:
+    """Return the table as plain text.
+
+    Accepts the same options as ``show`` except ``console``.
+
+    >>> import cenit
+    >>> text = cenit.to_text(cenit.totals(), columns=("participants",))
+    >>> "50" in text
+    True
+    """
+    config = _config(
+        lang=lang,
+        columns=columns,
+        headers=headers,
+        groups=groups,
+        title=title,
+        style=style,
+        notes=notes,
+        na=na,
+        width=width,
+    )
+    return config.export(value, "text")
+
+
+def to_html(
+    value: Any,
+    *,
+    lang: Language = "en",
+    columns: Iterable[ColumnKey] | None = None,
+    headers: bool = True,
+    groups: bool = False,
+    title: str | None = None,
+    style: str = "dim",
+    notes: bool = True,
+    na: bool = False,
+    width: int | None = None,
+) -> str:
+    """Return a standalone HTML document with the table.
+
+    Accepts the same options as ``show`` except ``console``.
+
+    >>> import cenit
+    >>> "<html" in cenit.to_html(cenit.totals())
+    True
+    """
+    config = _config(
+        lang=lang,
+        columns=columns,
+        headers=headers,
+        groups=groups,
+        title=title,
+        style=style,
+        notes=notes,
+        na=na,
+        width=width,
+    )
+    return config.export(value, "html")
+
+
+def to_svg(
+    value: Any,
+    *,
+    lang: Language = "en",
+    columns: Iterable[ColumnKey] | None = None,
+    headers: bool = True,
+    groups: bool = False,
+    title: str | None = None,
+    style: str = "dim",
+    notes: bool = True,
+    na: bool = False,
+    width: int | None = None,
+) -> str:
+    """Return the table as an SVG document.
+
+    Accepts the same options as ``show`` except ``console``.
+
+    >>> import cenit
+    >>> "<svg" in cenit.to_svg(cenit.totals())
+    True
+    """
+    config = _config(
+        lang=lang,
+        columns=columns,
+        headers=headers,
+        groups=groups,
+        title=title,
+        style=style,
+        notes=notes,
+        na=na,
+        width=width,
+    )
+    return config.export(value, "svg")
+
+
+def explore(
+    value: Any,
+    *,
+    lang: Language = "en",
+    columns: Iterable[ColumnKey] | None = None,
+    title: str | None = None,
+    notes: bool = True,
+    width: int | None = None,
+) -> None:
+    """Open the Textual table explorer.
+
+    ``columns`` takes ``Column`` members or strings. ``lang`` selects English or
+    Spanish labels. ``title``, ``notes`` and ``width`` control the view.
+    """
+    from ._tui import run_explorer
+
+    config = _config(
+        lang=lang,
+        columns=columns,
+        headers=True,
+        groups=False,
+        title=title,
+        style="dim",
+        notes=notes,
+        na=False,
+        width=width,
+    )
+    run_explorer(config, value)

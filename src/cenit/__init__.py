@@ -1,14 +1,18 @@
-"""Versioned CENIT compensation codes.
+"""Offline lookups for versioned CENIT compensation codes.
 
-Each release bundles one immutable snapshot of the official Banrep table. The
-data is compiled into the package, so lookups are pure, offline and
-deterministic. Publishing a new package version is how new data is released.
+Each release bundles one immutable Banrep snapshot. Everything public is
+available from ``cenit`` directly.
+
+>>> import cenit
+>>> cenit.get_by_code("1013").name
+'BANCO BBVA'
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from types import MappingProxyType
 from typing import TypeVar, overload
 
 from rapidfuzz import distance, fuzz
@@ -16,37 +20,62 @@ from rapidfuzz import distance, fuzz
 from . import _data
 from ._types import (
     AccountNumberLengthScope,
+    AccountNumberLengthVariant,
     AccountType,
+    AccountTypeAndLength,
+    Column,
     EntityType,
+    EntityTypeTotals,
     Participant,
     Source,
     Totals,
     normalize_name,
 )
-from .view import footnote_definitions
+from .view import (
+    FOOTNOTE_DEFINITIONS,
+    LANGUAGE_ALIASES,
+    explore,
+    show,
+    to_html,
+    to_svg,
+    to_text,
+)
 
 _MISSING = object()
 _T = TypeVar("_T")
 
 
 class ParticipantNotFound(KeyError):
-    """Raised when a lookup finds no matching participant."""
+    """Raised when a lookup finds no participant.
+
+    Pass ``default`` to ``get_by_code`` or ``get_by_name`` to get a fallback
+    instead.
+    """
 
 
 __all__ = [
     "AccountNumberLengthScope",
+    "AccountNumberLengthVariant",
     "AccountType",
+    "AccountTypeAndLength",
+    "Column",
     "EntityType",
+    "EntityTypeTotals",
     "Participant",
     "ParticipantNotFound",
+    "Source",
+    "Totals",
     "all_records",
-    "footnote_definitions",
+    "explore",
     "footnotes",
     "get_by_code",
     "get_by_name",
-    "list_debit_capable_participants",
-    "list_participants_by_entity_type",
+    "normalize_name",
+    "show",
     "source",
+    "to_html",
+    "to_svg",
+    "to_text",
     "totals",
     "version"
 ]
@@ -92,7 +121,17 @@ def get_by_code(code: str | int, default: _T) -> Participant | _T: ...
 
 
 def get_by_code(code: str | int, default: object = _MISSING) -> Participant | object:
-    """Return the record for a CENIT code, raising unless a default is given."""
+    """Find a participant by exact CENIT code.
+
+    Accepts strings or integers and ignores surrounding whitespace. Pass
+    ``default`` to return it instead of raising ``ParticipantNotFound``.
+
+    >>> import cenit
+    >>> cenit.get_by_code("1013").name
+    'BANCO BBVA'
+    >>> cenit.get_by_code("9999", default=None) is None
+    True
+    """
     record = _data.CODES_BY_CENIT_CODE.get(_code_text(code))
     if record is None:
         if default is not _MISSING:
@@ -110,7 +149,17 @@ def get_by_name(name: str, default: _T) -> Participant | _T: ...
 
 
 def get_by_name(name: str, default: object = _MISSING) -> Participant | object:
-    """Return the closest normalized name match, raising unless a default is given."""
+    """Find a participant by name.
+
+    Matching ignores case, accents and punctuation, then tries a conservative
+    fuzzy match. Pass ``default`` to avoid ``ParticipantNotFound``.
+
+    >>> import cenit
+    >>> cenit.get_by_name("Banco BBVA").code
+    '1013'
+    >>> cenit.get_by_name("foo", default=None) is None
+    True
+    """
     key = normalize_name(name)
     record = _data.CODES_BY_NAME.get(key)
     if record is None and key:
@@ -125,41 +174,35 @@ def get_by_name(name: str, default: object = _MISSING) -> Participant | object:
 
 
 def all_records() -> tuple[Participant, ...]:
-    """Return every record in table order."""
+    """Return all participants in source order as an immutable tuple."""
     return _data.RECORDS
 
 
-def footnotes() -> Mapping[str, str]:
-    """Return the official footnote markers and their English meanings."""
-    return _data.FOOTNOTES
+def footnotes(lang: str = "en") -> Mapping[str, str]:
+    """Return footnote markers and their meanings in English or Spanish.
 
-
-def list_participants_by_entity_type(entity_type: str | EntityType) -> tuple[Participant, ...]:
-    """Return every participant with the given English entity type."""
-    try:
-        wanted = EntityType(entity_type)
-    except ValueError:
-        raise ValueError(f"unknown entity type: {entity_type!r}") from None
-    return tuple(record for record in _data.RECORDS if wanted in record.entity_types)
-
-
-def list_debit_capable_participants() -> tuple[Participant, ...]:
-    """Return every participant that supports debit transactions."""
-    return tuple(record for record in _data.RECORDS if record.supports_debit_transactions)
+    >>> import cenit
+    >>> cenit.footnotes("es")["(*)"]
+    'Vinculación antes de mayo de 2025'
+    """
+    key = LANGUAGE_ALIASES.get(str(lang).strip().lower())
+    if key is None:
+        raise ValueError(f"unsupported language: {lang!r}")
+    return MappingProxyType(FOOTNOTE_DEFINITIONS[key])
 
 
 def totals() -> Totals:
-    """Return the totals row bundled with this release."""
+    """Return the bundled totals row."""
     return _data.TOTALS
 
 
 def version() -> str:
-    """Return the package version that defines this dataset snapshot."""
+    """Return the package version that defines this data snapshot."""
     return _data.VERSION
 
 
 def source() -> Source:
-    """Return the provenance of this dataset snapshot."""
+    """Return the source URL, checksum, dates and schema version."""
     return Source(
         url=_data.SOURCE_URL,
         sha256=_data.SOURCE_SHA256,
