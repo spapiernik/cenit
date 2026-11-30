@@ -18,7 +18,7 @@ from cenit._types import (
 )
 
 SCHEMA_VERSION = 2
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 SOURCE_DATE = date(2026, 11, 27)
 SOURCE_SHA256 = 'b4066b93294e7c36fa0f9e35ef5b8da007eb718b34168f24cb701939a45804d6'
 SOURCE_URL = 'https://www.banrep.gov.co/sites/default/files/codigos-compensacion-cenit.pdf'

@@ -292,7 +292,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(cenit.totals().participants, len(cenit.all_records()))
         self.assertEqual(cenit.totals().entity_types.bank, 27)
         self.assertEqual(cenit.EntityType.BANK.value, "bank")
-        self.assertEqual(cenit.version(), "0.1.0")
+        self.assertEqual(cenit.version(), "0.2.0")
         source = cenit.source()
         self.assertEqual(source.schema_version, 2)
         recorded = generate_data.read_json(generate_data.SOURCE_PATH)
