@@ -48,8 +48,14 @@ _T = TypeVar("_T")
 class ParticipantNotFound(KeyError):
     """Raised when a lookup finds no participant.
 
-    Pass ``default`` to ``get_by_code`` or ``get_by_name`` to get a fallback
-    instead.
+    Examples:
+        >>> import cenit
+        >>> try:
+        ...     cenit.get_by_code("9999")
+        ... except cenit.ParticipantNotFound:
+        ...     print("not found")
+        not found
+
     """
 
 
@@ -121,16 +127,15 @@ def get_by_code(code: str | int, default: _T) -> Participant | _T: ...
 
 
 def get_by_code(code: str | int, default: object = _MISSING) -> Participant | object:
-    """Find a participant by exact CENIT code.
+    """Find a participant by exact CENIT code, or return ``default``.
 
-    Accepts strings or integers and ignores surrounding whitespace. Pass
-    ``default`` to return it instead of raising ``ParticipantNotFound``.
+    ## Example
 
-    >>> import cenit
-    >>> cenit.get_by_code("1013").name
-    'BANCO BBVA'
-    >>> cenit.get_by_code("9999", default=None) is None
-    True
+    ```python
+    import cenit
+
+    cenit.get_by_code(code="1013", default=None)
+    ```
     """
     record = _data.CODES_BY_CENIT_CODE.get(_code_text(code))
     if record is None:
@@ -149,16 +154,15 @@ def get_by_name(name: str, default: _T) -> Participant | _T: ...
 
 
 def get_by_name(name: str, default: object = _MISSING) -> Participant | object:
-    """Find a participant by name.
+    """Find a participant by name, or return ``default``.
 
-    Matching ignores case, accents and punctuation, then tries a conservative
-    fuzzy match. Pass ``default`` to avoid ``ParticipantNotFound``.
+    ## Example
 
-    >>> import cenit
-    >>> cenit.get_by_name("Banco BBVA").code
-    '1013'
-    >>> cenit.get_by_name("foo", default=None) is None
-    True
+    ```python
+    import cenit
+
+    cenit.get_by_name(name="Banco BBVA", default=None)
+    ```
     """
     key = normalize_name(name)
     record = _data.CODES_BY_NAME.get(key)
@@ -174,16 +178,29 @@ def get_by_name(name: str, default: object = _MISSING) -> Participant | object:
 
 
 def all_records() -> tuple[Participant, ...]:
-    """Return all participants in source order as an immutable tuple."""
+    """Return all participants in source order.
+
+    ## Example
+
+    ```python
+    import cenit
+
+    cenit.all_records()
+    ```
+    """
     return _data.RECORDS
 
 
 def footnotes(language: str = "en") -> Mapping[str, str]:
-    """Return footnote markers and their meanings in English or Spanish.
+    """Return footnote definitions for a language.
 
-    >>> import cenit
-    >>> cenit.footnotes("es")["(*)"]
-    'Vinculación antes de mayo de 2025'
+    ## Example
+
+    ```python
+    import cenit
+
+    cenit.footnotes(language="es")
+    ```
     """
     key = LANGUAGE_ALIASES.get(str(language).strip().lower())
     if key is None:
@@ -192,17 +209,44 @@ def footnotes(language: str = "en") -> Mapping[str, str]:
 
 
 def totals() -> Totals:
-    """Return the bundled totals row."""
+    """Return the bundled totals row.
+
+    ## Example
+
+    ```python
+    import cenit
+
+    cenit.totals()
+    ```
+    """
     return _data.TOTALS
 
 
 def version() -> str:
-    """Return the package version that defines this data snapshot."""
+    """Return the package version.
+
+    ## Example
+
+    ```python
+    import cenit
+
+    cenit.version()
+    ```
+    """
     return _data.VERSION
 
 
 def source() -> Source:
-    """Return the source URL, checksum, dates and schema version."""
+    """Return the bundled data provenance.
+
+    ## Example
+
+    ```python
+    import cenit
+
+    cenit.source()
+    ```
+    """
     return Source(
         url=_data.SOURCE_URL,
         sha256=_data.SOURCE_SHA256,

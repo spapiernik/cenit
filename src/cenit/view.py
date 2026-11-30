@@ -1,6 +1,10 @@
 """Rendering implementation behind ``cenit.show`` and the ``to_*`` helpers.
 
 Use the top-level functions; importing this module is not needed.
+
+>>> import cenit
+>>> "50" in cenit.to_text(cenit.totals())
+True
 """
 
 from __future__ import annotations
@@ -809,29 +813,30 @@ def show(
     width: int | None = None,
     console: Console | None = None,
 ) -> None:
-    """Print a Rich table for a CENIT value.
+    """
+    ## Example
 
-    ``value`` accepts a participant, totals, a mapping, a sequence or nested
-    values. Sequences become separate sections, each with its own title.
+        ```python
+        import cenit
 
-    ``language`` chooses English or Spanish labels. It accepts ``"en"``, ``"eng"``,
-    ``"es"`` and ``"spa"``. Labels include column headings and boolean values,
-    but not data values from the source dataset.
+        cenit.show(
+            cenit.get_by_code("1013"),
+            language="es",
+            columns=(
+                cenit.Column.ROW_NUMBER,
+                cenit.Column.NAME,
+                cenit.Column.CODE,
+                cenit.Column.OPERATION_START_DATE,
+                cenit.Column.ENTITY_TYPE,
+                cenit.Column.SUPPORTS_DEBIT_TRANSACTIONS,
+                cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+            ),
+            headers=True,
+            title="BBVA",
+            na=True,
+        )
+        ```
 
-    ``columns`` chooses which fields appear and in what order. Pass
-    ``Column`` members or raw key strings. ``Column.ACCOUNT_TYPE_AND_LENGTH``
-    expands to all four account columns. Use members such as
-    ``Column.AccountTypeAndLength.SAVINGS`` to show only one account column.
-
-    ``headers`` shows the column heading row by default. Set it to ``False``
-    for a compact table with data only. Selected account columns are grouped
-    under one ``Account Type and Length`` heading when headers are on.
-    ``title`` replaces the title when ``value`` renders as a single section.
-
-    ``na`` renders ``N/A`` for empty account-length cells instead of leaving
-    them blank. ``width`` sets the width of the default console. ``console``
-    supplies a custom Rich console; when given, ``width`` is ignored.
-    Separator rules are never drawn between sections.
     """
     config = _config(
         language=language,
@@ -856,12 +861,28 @@ def to_text(
 ) -> str:
     """Return the table as plain text.
 
-    Accepts the same options as ``show`` except ``console``.
+    ## Example
 
-    >>> import cenit
-    >>> text = cenit.to_text(cenit.totals(), columns=("participants",))
-    >>> "50" in text
-    True
+    ```python
+    import cenit
+
+    cenit.to_text(
+        cenit.get_by_code("1013"),
+        language="es",
+        columns=(
+            cenit.Column.ROW_NUMBER,
+            cenit.Column.NAME,
+            cenit.Column.CODE,
+            cenit.Column.OPERATION_START_DATE,
+            cenit.Column.ENTITY_TYPE,
+            cenit.Column.SUPPORTS_DEBIT_TRANSACTIONS,
+            cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+        ),
+        headers=True,
+        title="BBVA",
+        na=True,
+    )
+    ```
     """
     config = _config(
         language=language,
@@ -884,13 +905,30 @@ def to_html(
     na: bool = False,
     width: int | None = None,
 ) -> str:
-    """Return a standalone HTML document with the table.
+    """Return the table as an HTML document.
 
-    Accepts the same options as ``show`` except ``console``.
+    ## Example
 
-    >>> import cenit
-    >>> "<html" in cenit.to_html(cenit.totals())
-    True
+    ```python
+    import cenit
+
+    cenit.to_html(
+        cenit.get_by_code("1013"),
+        language="es",
+        columns=(
+            cenit.Column.ROW_NUMBER,
+            cenit.Column.NAME,
+            cenit.Column.CODE,
+            cenit.Column.OPERATION_START_DATE,
+            cenit.Column.ENTITY_TYPE,
+            cenit.Column.SUPPORTS_DEBIT_TRANSACTIONS,
+            cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+        ),
+        headers=True,
+        title="BBVA",
+        na=True,
+    )
+    ```
     """
     config = _config(
         language=language,
@@ -915,11 +953,28 @@ def to_svg(
 ) -> str:
     """Return the table as an SVG document.
 
-    Accepts the same options as ``show`` except ``console``.
+    ## Example
 
-    >>> import cenit
-    >>> "<svg" in cenit.to_svg(cenit.totals())
-    True
+    ```python
+    import cenit
+
+    cenit.to_svg(
+        cenit.get_by_code("1013"),
+        language="es",
+        columns=(
+            cenit.Column.ROW_NUMBER,
+            cenit.Column.NAME,
+            cenit.Column.CODE,
+            cenit.Column.OPERATION_START_DATE,
+            cenit.Column.ENTITY_TYPE,
+            cenit.Column.SUPPORTS_DEBIT_TRANSACTIONS,
+            cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+        ),
+        headers=True,
+        title="BBVA",
+        na=True,
+    )
+    ```
     """
     config = _config(
         language=language,
@@ -940,10 +995,28 @@ def explore(
     title: str | None = None,
     width: int | None = None
 ) -> None:
-    """Open the Textual table explorer.
+    """Open the interactive table explorer.
 
-    ``columns`` takes ``Column`` members or strings. ``language`` selects English or
-    Spanish labels. ``title`` and ``width`` control the view.
+    ## Example
+
+    ```python
+    import cenit
+
+    cenit.explore(
+        cenit.get_by_code("1013"),
+        language="es",
+        columns=(
+            cenit.Column.ROW_NUMBER,
+            cenit.Column.NAME,
+            cenit.Column.CODE,
+            cenit.Column.OPERATION_START_DATE,
+            cenit.Column.ENTITY_TYPE,
+            cenit.Column.SUPPORTS_DEBIT_TRANSACTIONS,
+            cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
+        ),
+        title="BBVA",
+    )
+    ```
     """
     from ._tui import run_explorer
 
