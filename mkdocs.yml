@@ -1,5 +1,6 @@
 site_name: cenit
 site_description: Versioned, offline lookups for official CENIT compensation codes
+site_url: https://spapiernik.github.io/cenit/
 repo_url: https://github.com/spapiernik/cenit
 repo_name: spapiernik/cenit
 

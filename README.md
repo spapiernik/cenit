@@ -2,6 +2,8 @@
 
 Versioned, offline lookups for official CENIT compensation codes.
 
+[Documentation](https://spapiernik.github.io/cenit/)
+
 ```bash
 uv add cenit
 ```
