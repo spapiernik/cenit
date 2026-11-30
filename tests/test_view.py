@@ -439,7 +439,7 @@ class ViewTest(unittest.TestCase):
         """Render grouped totals as flat columns."""
         plain = render_text(cenit.totals(), language="en", width=400)
         self.assertIn("Banks", header_block(plain))
-        self.assertIn("50", plain)
+        self.assertIn(str(cenit.totals().participants), plain)
 
     def test_cells_fill_row_background(self) -> None:
         """Fill padded table cells with row backgrounds."""

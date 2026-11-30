@@ -1250,7 +1250,7 @@ RECORDS: tuple[Participant, ...] = (
         operation_start_date=date(2026, 12, 1),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=False,
-        account_types_and_lengths=AccountTypesAndLengths(
+        account_type_and_length=AccountTypeAndLength(
             savings=(
                     AccountNumberLengthVariant(
                         lengths=(8,),

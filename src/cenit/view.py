@@ -3,7 +3,7 @@
 Use the top-level functions; importing this module is not needed.
 
 >>> import cenit
->>> "50" in cenit.to_text(cenit.totals())
+>>> str(cenit.totals().participants) in cenit.to_text(cenit.totals())
 True
 """
 
