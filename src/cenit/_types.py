@@ -43,6 +43,24 @@ class EntityType(StrEnum):
         return None
 
 
+class _ColumnAccountTypeAndLength(StrEnum):
+    """Table columns for account type and length fields.
+
+    Examples:
+        >>> from cenit import Column
+        >>> Column.AccountTypeAndLength.SAVINGS.value
+        'savings'
+
+    """
+
+    SAVINGS = "savings"
+    CHECKING = "checking"
+    ELECTRONIC_OR_LOW_VALUE_DEPOSIT = "electronic_or_low_value_deposit"
+    ELECTRONIC_OR_LOW_VALUE_DEPOSIT_NAME = (
+        "electronic_or_low_value_deposit_name"
+    )
+
+
 class Column(StrEnum):
     """Column keys accepted by ``cenit.show`` and the ``to_*`` helpers.
 
@@ -63,22 +81,8 @@ class Column(StrEnum):
     SUPPORTS_DEBIT_TRANSACTIONS = "supports_debit_transactions"
     ACCOUNT_TYPE_AND_LENGTH = "account_type_and_length"
 
-    class AccountTypeAndLength(StrEnum):
-        """Table columns for account type and length fields.
 
-        Examples:
-            >>> from cenit import Column
-            >>> Column.AccountTypeAndLength.SAVINGS.value
-            'savings'
-
-        """
-
-        SAVINGS = "savings"
-        CHECKING = "checking"
-        ELECTRONIC_OR_LOW_VALUE_DEPOSIT = "electronic_or_low_value_deposit"
-        ELECTRONIC_OR_LOW_VALUE_DEPOSIT_NAME = (
-            "electronic_or_low_value_deposit_name"
-        )
+Column.AccountTypeAndLength = _ColumnAccountTypeAndLength
 
 
 class AccountType(StrEnum):
