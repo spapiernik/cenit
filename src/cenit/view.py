@@ -455,7 +455,7 @@ class _GroupedTable:
 class _Config:
     """Internal rendering configuration."""
 
-    language: Language = "en"
+    language: Language = "es"
     columns: tuple[str, ...] | None = None
     headers: bool = True
     title: str | None = None
@@ -805,7 +805,7 @@ def _config(
 def show(
     value: Any,
     *,
-    language: Language = "en",
+    language: Language = "es",
     columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
     title: str | None = None,
@@ -821,7 +821,6 @@ def show(
 
         cenit.show(
             cenit.get_by_code("1013"),
-            language="es",
             columns=(
                 cenit.Column.ROW_NUMBER,
                 cenit.Column.NAME,
@@ -852,7 +851,7 @@ def show(
 def to_text(
     value: Any,
     *,
-    language: Language = "en",
+    language: Language = "es",
     columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
     title: str | None = None,
@@ -868,7 +867,6 @@ def to_text(
 
     cenit.to_text(
         cenit.get_by_code("1013"),
-        language="es",
         columns=(
             cenit.Column.ROW_NUMBER,
             cenit.Column.NAME,
@@ -898,7 +896,7 @@ def to_text(
 def to_html(
     value: Any,
     *,
-    language: Language = "en",
+    language: Language = "es",
     columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
     title: str | None = None,
@@ -914,7 +912,6 @@ def to_html(
 
     cenit.to_html(
         cenit.get_by_code("1013"),
-        language="es",
         columns=(
             cenit.Column.ROW_NUMBER,
             cenit.Column.NAME,
@@ -944,7 +941,7 @@ def to_html(
 def to_svg(
     value: Any,
     *,
-    language: Language = "en",
+    language: Language = "es",
     columns: ColumnKey | Iterable[ColumnKey] | None = None,
     headers: bool = True,
     title: str | None = None,
@@ -960,7 +957,6 @@ def to_svg(
 
     cenit.to_svg(
         cenit.get_by_code("1013"),
-        language="es",
         columns=(
             cenit.Column.ROW_NUMBER,
             cenit.Column.NAME,
@@ -990,7 +986,7 @@ def to_svg(
 def explore(
     value: Any,
     *,
-    language: Language = "en",
+    language: Language = "es",
     columns: ColumnKey | Iterable[ColumnKey] | None = None,
     title: str | None = None,
     width: int | None = None
@@ -1004,7 +1000,6 @@ def explore(
 
     cenit.explore(
         cenit.get_by_code("1013"),
-        language="es",
         columns=(
             cenit.Column.ROW_NUMBER,
             cenit.Column.NAME,

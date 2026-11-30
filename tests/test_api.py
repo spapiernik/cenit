@@ -272,7 +272,14 @@ class ApiTest(unittest.TestCase):
 
     def test_footnotes_totals_and_metadata(self) -> None:
         """Expose footnotes, totals, version, and source metadata."""
-        self.assertEqual(cenit.footnotes()["(**)"], "Used for special collection agreements")
+        self.assertEqual(
+            cenit.footnotes()["(**)"],
+            "Utilizadas para convenios especiales de recaudo",
+        )
+        self.assertEqual(
+            cenit.footnotes("en")["(**)"],
+            "Used for special collection agreements",
+        )
         self.assertEqual(
             cenit.footnotes("es")["(*)"],
             "Vinculación antes de mayo de 2025",

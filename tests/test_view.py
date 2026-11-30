@@ -91,6 +91,7 @@ class ViewTest(unittest.TestCase):
         record = cenit.get_by_code("1013")
         grouped = cenit.to_text(
             record,
+            language="en",
             columns=(
                 cenit.Column.NAME,
                 cenit.Column.ACCOUNT_TYPE_AND_LENGTH,
@@ -99,6 +100,7 @@ class ViewTest(unittest.TestCase):
         )
         explicit = cenit.to_text(
             record,
+            language="en",
             columns=(
                 cenit.Column.NAME,
                 cenit.Column.AccountTypeAndLength.SAVINGS,
@@ -132,6 +134,7 @@ class ViewTest(unittest.TestCase):
         """Render grouped account header for a single account column."""
         text = cenit.to_text(
             cenit.get_by_code("1013"),
+            language="en",
             columns=(
                 cenit.Column.NAME,
                 cenit.Column.AccountTypeAndLength.SAVINGS,
@@ -147,6 +150,7 @@ class ViewTest(unittest.TestCase):
         record = cenit.get_by_code("1013")
         ordered = cenit.to_text(
             record,
+            language="en",
             columns=(
                 cenit.Column.ROW_NUMBER,
                 cenit.Column.NAME,
@@ -160,6 +164,7 @@ class ViewTest(unittest.TestCase):
         )
         reordered = cenit.to_text(
             record,
+            language="en",
             columns=(
                 cenit.Column.ROW_NUMBER,
                 cenit.Column.NAME,
@@ -206,6 +211,22 @@ class ViewTest(unittest.TestCase):
         for function in renderers:
             self.assertIn("headers", inspect.signature(function).parameters)
 
+    def test_language_defaults_to_spanish(self) -> None:
+        """Use Spanish as the default rendering language."""
+        for function in (
+            cenit.show,
+            cenit.to_text,
+            cenit.to_html,
+            cenit.to_svg,
+            cenit.explore,
+        ):
+            parameter = inspect.signature(function).parameters["language"]
+            self.assertEqual(parameter.default, "es")
+        self.assertEqual(
+            inspect.signature(cenit.footnotes).parameters["language"].default,
+            "es",
+        )
+
     def test_explore_delegates_to_run_explorer(self) -> None:
         """Delegate explore to the TUI runner."""
         with patch("cenit._tui.run_explorer") as run_explorer:
@@ -217,17 +238,17 @@ class ViewTest(unittest.TestCase):
         """Render default participant columns."""
         text = render_text(cenit.get_by_code("1013"), width=400)
         header = header_block(text)
-        self.assertIn("Participant", text)
+        self.assertIn("Participante", text)
         self.assertIn("BANCO BBVA", text)
         self.assertIn("1013", text)
-        self.assertIn("CENIT Compensation Code", header)
-        self.assertIn("Operation Start", header)
-        self.assertIn("Applies Debit Transactions", header)
+        self.assertIn("Código de Compensación CENIT", header)
+        self.assertIn("Inicio de Operación", header)
+        self.assertIn("Aplica Transacciones Débito", header)
         self.assertNotIn("Footnotes", text)
 
     def test_spanish_rendering(self) -> None:
-        """Render Spanish labels and localized values."""
-        text = render_text(cenit.get_by_code("1013"), language="es", width=400)
+        """Render Spanish labels and localized values by default."""
+        text = render_text(cenit.get_by_code("1013"), width=400)
         header = header_block(text)
         self.assertIn("Participante", header)
         self.assertIn("Código de Compensación CENIT", header)
@@ -285,6 +306,7 @@ class ViewTest(unittest.TestCase):
         record = cenit.get_by_code("1013")
         selected = render_text(
             record,
+            language="en",
             columns=("name", "code"),
             width=200,
         )
@@ -296,6 +318,7 @@ class ViewTest(unittest.TestCase):
 
         without_headers = render_text(
             record,
+            language="en",
             columns=("name", "code"),
             headers=False,
             width=200,
@@ -305,7 +328,7 @@ class ViewTest(unittest.TestCase):
 
     def test_nested_dataclasses_expand_into_columns(self) -> None:
         """Expand nested dataclass fields into columns."""
-        text = render_text(cenit.totals(), width=200)
+        text = render_text(cenit.totals(), language="en", width=200)
         header = header_block(text)
         self.assertNotIn("EntityTypeTotals(", text)
         for label in (
@@ -414,7 +437,7 @@ class ViewTest(unittest.TestCase):
 
     def test_grouped_totals_are_flat(self) -> None:
         """Render grouped totals as flat columns."""
-        plain = render_text(cenit.totals(), width=400)
+        plain = render_text(cenit.totals(), language="en", width=400)
         self.assertIn("Banks", header_block(plain))
         self.assertIn("50", plain)
 

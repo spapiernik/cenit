@@ -191,7 +191,7 @@ def all_records() -> tuple[Participant, ...]:
     return _data.RECORDS
 
 
-def footnotes(language: str = "en") -> Mapping[str, str]:
+def footnotes(language: str = "es") -> Mapping[str, str]:
     """Return footnote definitions for a language.
 
     ## Example
@@ -199,7 +199,7 @@ def footnotes(language: str = "en") -> Mapping[str, str]:
     ```python
     import cenit
 
-    cenit.footnotes(language="es")
+    cenit.footnotes()
     ```
     """
     key = LANGUAGE_ALIASES.get(str(language).strip().lower())

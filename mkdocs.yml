@@ -1,0 +1,45 @@
+site_name: cenit
+site_description: Versioned, offline lookups for official CENIT compensation codes
+repo_url: https://github.com/spapiernik/cenit
+repo_name: spapiernik/cenit
+
+theme:
+  name: material
+  variant: classic
+  palette:
+    primary: teal
+    accent: cyan
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+extra_css:
+  - css/navigation.css
+extra_javascript:
+  - js/svg-sizing.js
+
+nav:
+  - Home: index.md
+  - Examples: examples.md
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - markdown-exec
