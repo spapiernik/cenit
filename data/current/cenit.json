@@ -2,10 +2,10 @@
   "schema_version": 2,
   "source": {
     "file": null,
-    "sha256": "b4066b93294e7c36fa0f9e35ef5b8da007eb718b34168f24cb701939a45804d6",
+    "sha256": "ce8b8829c28c577c3f8e5fbc77e19a887f83d6275db25e9aed83b56cac00ae14",
     "page": 1,
     "url": "https://www.banrep.gov.co/sites/default/files/codigos-compensacion-cenit.pdf",
-    "document_date": "2026-11-27"
+    "document_date": "2026-12-03"
   },
   "participants": [
     {
@@ -1140,7 +1140,7 @@
       "posición": 48,
       "participante": "NU COLOMBIA",
       "código_cenit": "1809",
-      "inicio_de_operación": "1/12/2026",
+      "inicio_de_operación": "6/01/2027",
       "tipo_de_entidad": {
         "bancos": false,
         "cooperativa_financiera": false,
