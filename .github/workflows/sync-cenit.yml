@@ -37,7 +37,7 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - name: Download current PDF
-        run: curl -fL --retry 3 "$URL" -o /tmp/cenit.pdf
+        run: curl -fL --http1.1 --retry 3 "$URL" -o /tmp/cenit.pdf
       - name: Extract table
         run: uv run python scripts/extract.py /tmp/cenit.pdf --source-url "$URL" --output /tmp/cenit
       - name: Read document date
