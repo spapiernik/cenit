@@ -109,8 +109,9 @@ jobs:
           git commit -m "chore(data): weekly CENIT sync"
           git push --force-with-lease origin "$BRANCH"
           TITLE="chore(data): CENIT table ${{ steps.meta.outputs.date }}"
-          if gh pr view "$BRANCH" --json number >/dev/null 2>&1; then
-            gh pr edit "$BRANCH" --title "$TITLE" --body-file /tmp/diff.md
+          OPEN_PR=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$OPEN_PR" ]; then
+            gh pr edit "$OPEN_PR" --title "$TITLE" --body-file /tmp/diff.md
           else
             gh pr create --base main --head "$BRANCH" \
               --title "$TITLE" --body-file /tmp/diff.md
