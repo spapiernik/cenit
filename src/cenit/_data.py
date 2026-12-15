@@ -19,10 +19,10 @@ from cenit._types import (
 
 SCHEMA_VERSION = 2
 VERSION = '0.2.0'
-SOURCE_DATE = date(2026, 11, 27)
-SOURCE_SHA256 = 'b4066b93294e7c36fa0f9e35ef5b8da007eb718b34168f24cb701939a45804d6'
+SOURCE_DATE = date(2026, 12, 3)
+SOURCE_SHA256 = 'ce8b8829c28c577c3f8e5fbc77e19a887f83d6275db25e9aed83b56cac00ae14'
 SOURCE_URL = 'https://www.banrep.gov.co/sites/default/files/codigos-compensacion-cenit.pdf'
-SOURCE_FETCHED_AT = '2026-11-28T03:12:08.718728+00:00'
+SOURCE_FETCHED_AT = '2026-12-15T02:57:31.869933+00:00'
 
 FOOTNOTES: Mapping[str, str] = MappingProxyType(
 {
@@ -82,7 +82,7 @@ CSV_LINES: Mapping[str, str] = MappingProxyType(
     '1067': 'MI BANCO,1067,(*),X,,,,,,,SI,12,12,N/A,',
     '1801': 'MOVii S.A.,1801,4/05/2026,,,,X,,,,NO,N/A,N/A,10,MOVii',
     '1507': 'NEQUI S.A. COMPAÑÍA DE FINANCIAMIENTO,1507,1/09/2026,,,,X,,,,NO,10 y 11,N/A,10 y 11,NEQUI',
-    '1809': 'NU COLOMBIA,1809,1/12/2026,,,,X,,,,NO,8,N/A,N/A,',
+    '1809': 'NU COLOMBIA,1809,6/01/2027,,,,X,,,,NO,8,N/A,N/A,',
     '1811': 'RAPPIPAY,1811,7/02/2026,,,,X,,,,SI,9,N/A,9,RAPPIPAY',
     '1088': 'SIMPLE S.A.,1088,(*),,,,,,X,,SI,N/A,N/A,N/A,',
     '1026': 'TUYA S.A.,1026,12/08/2026,,,,X,,,,NO,N/A,N/A,16,CUENTA DIGITAL TUYA PAY',
@@ -1247,7 +1247,7 @@ RECORDS: tuple[Participant, ...] = (
         row_number=48,
         name='NU COLOMBIA',
         code='1809',
-        operation_start_date=date(2026, 12, 1),
+        operation_start_date=date(2027, 1, 6),
         entity_types=(EntityType.FINANCING_COMPANY,),
         supports_debit_transactions=False,
         account_type_and_length=AccountTypeAndLength(
